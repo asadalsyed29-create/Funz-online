@@ -56,7 +56,8 @@ function hatModel(gl, hat) {
       break;
     }
     case 'tophat': {
-      mb.lathe([[0, 0.36], [0.4, 0.36], [0.43, 0.385], [0.4, 0.405], [0.25, 0.41], [0.235, 0.47], [0.23, 0.82], [0.25, 0.85], [0, 0.86]], 24, (t, ph, k) => k === 5 ? C('#c0443a') : C('#232633'), 0.05);
+      if (window.NAUTIC_NX) mb.lathe([[0, 0.36], [0.4, 0.36], [0.43, 0.385], [0.4, 0.405], [0.25, 0.41], [0.24, 0.44], [0.237, 0.53], [0.232, 0.82], [0.25, 0.85], [0, 0.86]], 24, (t, ph, k) => k === 5 ? C('#c0443a') : C('#232633'), 0.05); // just a thin red band
+      else mb.lathe([[0, 0.36], [0.4, 0.36], [0.43, 0.385], [0.4, 0.405], [0.25, 0.41], [0.235, 0.47], [0.23, 0.82], [0.25, 0.85], [0, 0.86]], 24, (t, ph, k) => k === 5 ? C('#c0443a') : C('#232633'), 0.05);
       break;
     }
     case 'flower': {
@@ -230,7 +231,7 @@ function hatModel(gl, hat) {
 
 // ---------- gadgets (drawn on top of the ball like a hat, but they don't roll) ----------
 function gadgetModel(gl, id) {
-  const mb = new MeshBuilder(), C = hex, G = c => glowC(hex(c));
+  const mb = new MeshBuilder(); if (window.NAUTIC_NX) mb.lowpoly = false; const C = hex, G = c => glowC(hex(c));
   switch ((GADGETS[id] && GADGETS[id].like) || id) {
     case 'balloon': MB.tube(mb, [[-0.05, 0.42, 0], [-0.12, 0.9, 0.05], [-0.1, 1.35, 0]], 0.008, 4, C('#f4f4f4')); mb.sph([-0.1, 1.62, 0], [0.27, 0.32, 0.27], 16, C('#ff5f7e'), 0.1); mb.caps([-0.1, 1.31, 0], [-0.1, 1.27, 0], 0.04, 0.02, 6, C('#e0405e')); break;
     case 'glider': { mb.caps([-0.05, 0.42, 0], [-0.05, 0.85, 0], 0.02, 0.02, 5, C('#5a5f70')); const w = C('#ffc45a'), w2 = C('#ff8a5a'); mb.tri2([0.4, 0.95, 0], [-0.35, 0.85, 0.95], [-0.25, 0.9, 0], w); mb.tri2([0.4, 0.95, 0], [-0.25, 0.9, 0], [-0.35, 0.85, -0.95], w2); mb.caps([-0.33, 0.86, -0.9], [-0.33, 0.86, 0.9], 0.02, 0.02, 5, C('#5a5f70')); break; }
@@ -308,7 +309,7 @@ function auraModel(gl) { const mb = new MeshBuilder(); mb.tor([0, 0, 0], 0.85, 0
 
 // ---------- items ----------
 function itemModel(gl, type) {
-  const mb = new MeshBuilder(), c = hex(ITEMS[type].color), g = glowC(c), C = hex;
+  const mb = new MeshBuilder(); if (window.NAUTIC_NX) mb.lowpoly = false; const c = hex(ITEMS[type].color), g = glowC(c), C = hex;
   switch (ITEMS[type].like || type) {
     case 'coin': {
       mb.push([0, 0, 0], M4.rotX(Math.PI / 2));
@@ -403,7 +404,7 @@ const CREATURES = {
 // A part: { m: mesh, at: pivot (in its parent), parent: index or -1, anim: how it moves, ph: phase, amp: how much }
 function creatureRig(gl, type) {
   const parts = [], C = hex;
-  const add = (anim, parent, at, fn, o = {}) => { const mb = new MeshBuilder(); mb.lowpoly = false; mb.segK = 0.62; fn(mb); parts.push({ m: mb.build(gl), at, parent, anim, ...o }); return parts.length - 1; };
+  const add = (anim, parent, at, fn, o = {}) => { const mb = new MeshBuilder(); mb.lowpoly = false; mb.segK = window.NAUTIC_NX ? 1 : 0.62; fn(mb); parts.push({ m: mb.build(gl), at, parent, anim, ...o }); return parts.length - 1; };
   const eyes = (parent, at, s, size) => add('eyes', parent, at, mb => MB.eyes(mb, 0, 0, 0, s, size));
   // fur with a soft, uneven shade so it never looks like flat plastic
   const fur = (a, b, k = 0.07, cut = -0.35) => (x, y, z) => shadeC(b && y < cut ? b : a, 1 + Math.sin(x * 29 + y * 17) * Math.sin(z * 23 - y * 13) * k);
