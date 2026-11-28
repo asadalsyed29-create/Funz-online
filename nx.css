@@ -1,0 +1,185 @@
+/* Nautic Online: the reworked look (owner beta: html.nx). Hand-made sticker style: dark ink outlines,
+   painted grain on every panel, chunky buttons that press down, and one rounded font everywhere. */
+@font-face{font-family:Fredoka;src:url(fonts/fredoka.woff2) format("woff2");font-weight:300 700;font-display:swap}
+html.nx{--ink:#0d1526;--inkS:rgba(8,12,26,.6);--pA:#24395f;--pB:#18264a;--pC:#121b35;--sun:#ffd23f;--sunB:#f29a12;--mint:#6ff2c6;--mintB:#1fae86;--mintL:#0a5a46;
+  --grain:url(icons/nx-grain.png);--panelBg:var(--grain),linear-gradient(180deg,var(--pA) 0%,var(--pB) 50%,var(--pC) 100%);
+  --panelSh:inset 0 1.5px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.05),0 5px 0 rgba(5,9,20,.55),0 14px 34px rgba(0,0,0,.35);
+  --chip:var(--grain),linear-gradient(180deg,rgba(36,57,95,.92),rgba(20,31,58,.92))}
+html.nx body{font-family:Fredoka,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.1px}
+html.nx button,html.nx input{font-family:inherit}
+html.nx h1{font-weight:700;letter-spacing:.4px;text-shadow:0 3px 0 var(--ink)}
+
+/* ---------- buttons ---------- */
+html.nx button{font-weight:600;border:2px solid var(--ink);border-radius:14px;background:linear-gradient(180deg,var(--mint),var(--mintB));color:#05261c;
+  box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,0,0,.12);transition:transform .07s,box-shadow .07s}
+html.nx button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.35)}
+html.nx button.ghost,html.nx #leaveBtn{background:linear-gradient(180deg,#3d5585,#27395f);color:#fff}
+html.nx button.mini{border-radius:10px;padding:5px 10px;font-size:13px}
+html.nx button.big{font-size:20px;padding:13px;border-radius:16px;border-width:2.5px;box-shadow:0 5px 0 var(--ink),inset 0 3px 0 rgba(255,255,255,.5),inset 0 -4px 0 rgba(0,0,0,.14);text-shadow:0 1px 0 rgba(255,255,255,.4)}
+html.nx button.big:active{box-shadow:0 2px 0 var(--ink),inset 0 3px 0 rgba(255,255,255,.4)}
+html.nx .iconBtn{width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:11px;background:linear-gradient(180deg,#ff8a7a,#d8384a);color:#fff}
+html.nx input{border:2px solid var(--ink);border-radius:12px;background:var(--grain),linear-gradient(180deg,#0e1730,#16223f);box-shadow:inset 0 2px 0 rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.12);font-weight:500}
+html.nx input:focus{border-color:var(--ink);box-shadow:inset 0 2px 0 rgba(0,0,0,.35),0 0 0 3px rgba(111,242,198,.55)}
+html.nx input[type=range]{border:0;background:none;box-shadow:none;padding:0}
+html.nx .nxic{overflow:visible}
+
+/* tabs and segmented choices: pills, the chosen one is sunny */
+html.nx .wTabs{gap:6px;padding:2px 2px 6px}
+html.nx .wTabs button,html.nx .srvSeg button,html.nx .xSeg button,html.nx #tabs button{background:linear-gradient(180deg,#34497a,#24355c);color:#e8eefc;border-radius:99px;padding:6px 13px;font-size:14px;opacity:1}
+html.nx .xSeg button,html.nx .srvSeg button{border-radius:11px}
+html.nx .wTabs button.on,html.nx .srvSeg button.on,html.nx .xSeg button.on,html.nx #tabs button.on,html.nx .hTabs button.on,html.nx .wTabs button.own.on{background:linear-gradient(180deg,#ffe36a,var(--sunB));color:#3a2300;box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.6)}
+
+/* ---------- panels ---------- */
+html.nx .wardrobe,html.nx .srvBox,html.nx #bag,html.nx #adminPanel,html.nx .xPanel,html.nx .mapBox,html.nx .bxAsk>div,html.nx body.touch #emotes{
+  background:var(--panelBg);border:2.5px solid var(--ink);border-radius:20px;box-shadow:var(--panelSh);backdrop-filter:none;-webkit-backdrop-filter:none}
+html.nx #bag,html.nx #adminPanel,html.nx .xPanel{padding:12px}
+html.nx .wHead,html.nx .aHead,html.nx .mapHead{padding-bottom:8px;border-bottom:2px dashed rgba(255,255,255,.13);margin-bottom:2px}
+html.nx .wHead b,html.nx .aHead b{font-size:20px;font-weight:700;color:#fff;text-shadow:0 2px 0 var(--ink)}
+html.nx .aHead{color:#fff}
+html.nx .aTitle{font-size:14px;font-weight:600;opacity:1;color:#ffd98a;text-shadow:0 1.5px 0 var(--ink);margin-top:6px}
+html.nx .coins{background:linear-gradient(180deg,#3a2c10,#24190a);border:2px solid var(--ink);color:#ffd86a;box-shadow:inset 0 1px 0 rgba(255,255,255,.15);font-weight:700;padding:3px 10px 3px 6px}
+html.nx .coins::before{width:16px;height:16px;border:1.5px solid #8a5200;background:radial-gradient(circle at 35% 30%,#fff6c0 0 18%,#ffd23a 40%,#e89a10 75%,#b86e00);box-shadow:none}
+
+/* menu */
+html.nx .screen{background:var(--grain),radial-gradient(ellipse 120% 70% at 50% 120%,#1f7a86 0%,rgba(31,122,134,0) 60%),radial-gradient(ellipse at 25% 15%,#3a5fa0 0%,rgba(58,95,160,0) 55%),linear-gradient(180deg,#14244a,#0b1430 70%,#0a1a36)}
+html.nx .panel{gap:10px}
+html.nx .logo{border-radius:18px;border:2.5px solid var(--ink);box-shadow:0 4px 0 var(--ink),0 10px 26px rgba(72,214,172,.3)}
+html.nx .brand h1{font-size:30px}
+html.nx .sub{opacity:.85}
+html.nx .stage{border:2.5px solid var(--ink);border-radius:22px;background:var(--grain),radial-gradient(ellipse 70% 30% at 50% 86%,rgba(0,0,0,.35),rgba(0,0,0,0) 70%),radial-gradient(ellipse at 50% 40%,#3d6cb0 0%,#22427a 55%,#162a52 100%);box-shadow:var(--panelSh)}
+html.nx .lookName{font-weight:600;text-shadow:0 1.5px 0 var(--ink);opacity:1}
+html.nx .badge{background:var(--chip);border:2px solid var(--ink);font-weight:500}
+html.nx label{font-weight:600;color:#cfe0ff}
+html.nx .ver{opacity:.6}
+html.nx .msg{font-weight:600;text-shadow:0 1.5px 0 var(--ink)}
+
+/* wardrobe tiles: little cards, the one you wear has a sunny ring */
+html.nx .wGrid{gap:9px;grid-template-columns:repeat(auto-fill,72px);grid-auto-rows:72px}
+html.nx .wGrid button{width:72px;height:72px;border:2px solid var(--ink);border-radius:16px;background:radial-gradient(circle at 50% 38%,#4a6eaa 0%,#2a4272 60%,#1d2f55 100%);box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.22)}
+html.nx .wGrid button.sw{border-radius:50%}
+html.nx .wGrid button.on{border-color:var(--ink);background:radial-gradient(circle at 50% 38%,#6fa0e8 0%,#3a62a8 60%,#28447a 100%);box-shadow:0 3px 0 var(--ink),0 0 0 3px var(--sun),0 0 16px rgba(255,210,63,.55),inset 0 2px 0 rgba(255,255,255,.3)}
+html.nx .wGrid button .lk{left:5px;right:5px;bottom:4px;border:1.5px solid var(--ink);border-radius:7px;background:linear-gradient(180deg,#2a1d08,#1a1205);font-weight:700}
+html.nx .wGrid button .lk.q{background:linear-gradient(180deg,#123250,#0b1f36)}
+html.nx .wInfo{opacity:.9;font-weight:500}
+
+/* servers */
+html.nx #srvScreen{background:rgba(4,8,20,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html.nx .srvRow{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:2px solid rgba(8,12,26,.7);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+html.nx .srvT b{font-weight:700;font-size:17px}
+html.nx .srvNote{font-weight:500;color:#ffd98a}
+
+/* ---------- HUD ---------- */
+html.nx #roomBox,html.nx #clock,html.nx #effects,html.nx #toast,html.nx #toolName,html.nx #people,html.nx #chatLog,html.nx #tabs,html.nx #hotbar,html.nx #fishBar{
+  background:var(--chip);border:2px solid var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 0 var(--inkS)}
+html.nx #roomBox{border-radius:14px;font-weight:600}
+html.nx #roomBox .live{border:1.5px solid var(--ink);width:11px;height:11px}
+html.nx #clock{border-radius:12px;font-weight:600}
+html.nx #toast{border-radius:16px;font-weight:600;font-size:15px;padding:10px 18px}
+html.nx #effects{font-weight:600}
+html.nx #sideBtns button,html.nx #sideBtns2 button,html.nx #quick button{position:relative;width:46px;height:46px;border-radius:15px;border:2.5px solid var(--ink);color:#fff;
+  background:var(--grain),linear-gradient(180deg,var(--c1,#4a6aa8),var(--c2,#2a3f6e));box-shadow:0 4px 0 var(--ink),inset 0 2.5px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.18)}
+html.nx #quick button{border-radius:50%;width:44px;height:44px}
+html.nx #sideBtns button:active,html.nx #sideBtns2 button:active,html.nx #quick button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.35)}
+html.nx #wardBtn{--c1:#ff9ad8;--c2:#c23c98}
+html.nx #bagBtn{--c1:#ffd36a;--c2:#d4801a}
+html.nx #respawnBtn{--c1:#8ef07a;--c2:#2f9a40}
+html.nx #musicBtn{--c1:#bba2ff;--c2:#6a3ad0}
+html.nx #musicBtn.off{--c1:#8a94aa;--c2:#4a5468}
+html.nx #shipBtn{--c1:#6ff6e6;--c2:#1a8ab0}
+html.nx #nailBtn{--c1:#aab6d0;--c2:#56648a}
+html.nx #mapBtn{--c1:#6ff2c6;--c2:#13806a}
+html.nx #friendsBtn{--c1:#7ac4ff;--c2:#2a5ad0}
+html.nx #photoBtn{--c1:#ffb07a;--c2:#d0582a}
+html.nx #setBtn{--c1:#b8c4d8;--c2:#5a6682}
+html.nx #updBtn{--c1:#ff7a7a;--c2:#c0283a}
+html.nx #chatToggle{--c1:#7ac4ff;--c2:#3a6ad0}
+html.nx #emoteToggle{--c1:#ffe07a;--c2:#e0901a}
+html.nx #peopleToggle{--c1:#8ef07a;--c2:#2f9a40}
+html.nx #quick button.on{box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,inset 0 2.5px 0 rgba(255,255,255,.45)}
+html.nx #bagBtn.pop{transform:scale(1.2)}
+html.nx #updBtn.dot::after{border:2px solid var(--ink);background:var(--sun)}
+html.nx #people .dot,html.nx .xRow .dot{border:1.5px solid var(--ink)}
+html.nx #emotes button{border-radius:12px;background:linear-gradient(180deg,#34497a,#24355c)}
+html.nx body.touch #emotes button{background:linear-gradient(180deg,#34497a,#24355c)}
+
+/* joystick and jump */
+html.nx #stick{background:var(--grain),radial-gradient(circle,rgba(20,31,58,.25) 0 40%,rgba(20,31,58,.5) 70%,rgba(20,31,58,.6));border:3px solid rgba(13,21,38,.75);box-shadow:inset 0 0 0 2px rgba(255,255,255,.22),0 4px 0 rgba(8,12,26,.35)}
+html.nx #knob{border:3px solid var(--ink);background:radial-gradient(circle at 38% 30%,#fff 0 12%,#d8e6ff 30%,#8aa6d8 75%,#5a78b0);box-shadow:0 4px 0 rgba(8,12,26,.6)}
+html.nx #jumpBtn{border:3px solid var(--ink);background:var(--grain),radial-gradient(circle at 40% 28%,#b4ffe6 0 10%,var(--mint) 40%,var(--mintB) 85%);box-shadow:0 6px 0 var(--ink),inset 0 3px 0 rgba(255,255,255,.55),inset 0 -6px 0 rgba(0,0,0,.15);color:#05261c}
+html.nx #jumpBtn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink),inset 0 3px 0 rgba(255,255,255,.45)}
+html.nx #downBtn{border:3px solid var(--ink);background:linear-gradient(180deg,#a8b0ff,#4a4ad0);box-shadow:0 4px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.45)}
+html.nx #buildToggle{border:3px solid var(--ink);background:linear-gradient(180deg,#4a6aa8,#2a3f6e);box-shadow:0 4px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.35)}
+html.nx #buildToggle.on{background:linear-gradient(180deg,var(--mint),var(--mintB))}
+html.nx #hotbar button{border:2px solid rgba(8,12,26,.8);background:rgba(255,255,255,.08);box-shadow:none}
+html.nx #hotbar button.on{border-color:var(--sun);background:rgba(255,210,63,.18)}
+html.nx #shipBtns button{border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.45)}
+
+/* chat */
+html.nx #chatLog{border-radius:14px;font-weight:500}
+html.nx #chatLog .m b{color:#9fe8ff}
+html.nx #chatLog .ann{color:var(--sun)}
+html.nx #chatForm input{border-radius:12px}
+
+/* inventory and quests */
+html.nx .item{border:2px solid rgba(8,12,26,.7);border-radius:13px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.12);color:#fff}
+html.nx .item .sw{border:2px solid var(--ink);border-radius:9px;box-shadow:inset 0 2px 0 rgba(255,255,255,.4)}
+html.nx .item i{color:var(--sun)}
+html.nx .qRow{border:2px solid rgba(8,12,26,.7);border-radius:13px;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03))}
+html.nx .qRow b{font-weight:600}
+html.nx .qRow .rw{color:var(--sun);text-shadow:0 1.5px 0 var(--ink)}
+html.nx .qRow .bar{height:9px;border:1.5px solid var(--ink);background:#0b1326}
+html.nx .qRow .bar i{background:linear-gradient(180deg,#9affdf,#2ac495);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5)}
+html.nx .qRow.done .bar i{background:linear-gradient(180deg,#ffe88a,#f0a21a)}
+html.nx .aBtn{border:2px solid rgba(8,12,26,.8);background:linear-gradient(180deg,#34497a,#24355c);color:#fff;box-shadow:0 2px 0 var(--ink)}
+html.nx .aBtn.on{background:linear-gradient(180deg,#ffe36a,var(--sunB));color:#3a2300}
+
+/* settings, friends, updates */
+html.nx .xRow{border-bottom:2px dashed rgba(255,255,255,.08)}
+html.nx .xSlide input{accent-color:var(--mint);height:22px}
+html.nx .xSlide span{font-weight:600;opacity:1;color:#cfe0ff}
+html.nx .updCard{background:var(--grain),linear-gradient(180deg,#f6ecd2,#e8dab4);border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.6);color:#2a1e0c;padding:10px 12px}
+html.nx .updCard.newest{background:var(--grain),linear-gradient(180deg,#fff3c4,#ffe08a);border-color:var(--ink)}
+html.nx .updHead{color:#5a4320}
+html.nx .updHead b{font:700 17px Fredoka,system-ui;color:#2a1e0c}
+html.nx .updCard ul{color:#3a2c14;font-size:13.5px}
+html.nx .hCard{border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink),inset 0 1px 0 rgba(255,255,255,.15)}
+html.nx .hCard b{font:600 14px Fredoka,system-ui}
+html.nx .hCard.own{border-color:var(--ink);box-shadow:0 3px 0 var(--ink),0 0 0 3px #7ae06a}
+
+/* map */
+html.nx .mapBox{border-radius:18px;padding:9px}
+html.nx .mapHead b{font-size:18px;font-weight:700;text-shadow:0 2px 0 var(--ink)}
+html.nx .mBtn{border:2px solid var(--ink);border-radius:11px;background:linear-gradient(180deg,#3d5585,#27395f);box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.3);color:#fff}
+html.nx .mBtn.on{background:linear-gradient(180deg,#ffe36a,var(--sunB));color:#3a2300}
+html.nx #mapClose{background:linear-gradient(180deg,#ff8a7a,#d8384a)}
+html.nx #mapTravel,html.nx #mapGo{background:linear-gradient(180deg,var(--mint),var(--mintB));color:#05261c}
+html.nx .mapWrap{border:2.5px solid var(--ink);border-radius:12px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.1),inset 0 0 40px rgba(0,0,0,.35)}
+html.nx .mArrow{border:2.5px solid var(--ink);border-radius:12px;background:linear-gradient(180deg,#3d5585,#27395f);color:#fff;font:700 30px Fredoka,system-ui;box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.3)}
+html.nx #mapInfo{font-weight:500;opacity:.95}
+
+/* warnings and questions */
+html.nx .bxAsk>div{border-radius:18px;padding:16px 18px}
+html.nx .awayWarn b{color:var(--sun);text-shadow:0 2px 0 var(--ink)}
+
+/* big moments */
+html.nx #banner .t1{font-weight:700;letter-spacing:2.5px;color:var(--sun);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:none}
+html.nx #banner .t2{font-weight:700;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
+html.nx #banner .t3{font-weight:600;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+html.nx #blind b,html.nx #blind span{-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+html.nx #fishBar{border-radius:18px}
+html.nx #fishBar .fbTrack{border:2px solid var(--ink);border-radius:12px}
+html.nx #fishBar .fbZone{border-color:#bfffd0}
+html.nx #fishBar .fbProg{border:1.5px solid var(--ink);height:9px}
+html.nx #rotate{background:var(--grain),linear-gradient(180deg,#14244a,#0b1430)}
+html.nx #rotate b{font-size:22px;font-weight:700;text-shadow:0 2px 0 var(--ink)}
+html.nx #menuBlur{background:rgba(8,12,28,.3)}
+html.nx .wTabs,html.nx .wHead,html.nx .wInfo{flex:none}
+html.nx .wTabs{padding:2px 2px 6px}
+@media (orientation:landscape) and (max-height:520px){
+  html.nx .brand h1{font-size:22px}
+  html.nx .logo{width:42px;height:42px;border-radius:13px}
+  html.nx button.big{padding:9px;font-size:18px}
+  html.nx .panel{gap:6px}
+  html.nx label{gap:4px}
+  html.nx .wGrid{max-height:calc(100vh - 160px)}
+}
