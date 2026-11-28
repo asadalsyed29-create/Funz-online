@@ -309,6 +309,7 @@ function auraModel(gl) { const mb = new MeshBuilder(); mb.tor([0, 0, 0], 0.85, 0
 
 // ---------- items ----------
 function itemModel(gl, type) {
+  if (window.NAUTIC_NX && ITEM_NX[ITEMS[type].like || type]) { const mb = new MeshBuilder(); mb.lowpoly = false; ITEM_NX[ITEMS[type].like || type](mb, hex(ITEMS[type].color)); return mb.build(gl); }
   const mb = new MeshBuilder(); if (window.NAUTIC_NX) mb.lowpoly = false; const c = hex(ITEMS[type].color), g = glowC(c), C = hex;
   switch (ITEMS[type].like || type) {
     case 'coin': {
@@ -380,6 +381,106 @@ function itemModel(gl, type) {
   }
   return mb.build(gl);
 }
+
+
+// ---------- the reworked pick-ups (owner beta): each one made on its own, with more care ----------
+const ITEM_NX = {
+  coin(mb, c) { // a thick gold coin with a ridged edge, a raised rim and a star stamped in the middle
+    const g = glowC(hex('#ffcf3a')), lite = hex('#fff1a0', 0.9), dark = shadeC(hex('#e8a820'), 1);
+    mb.push([0, 0, 0], M4.rotX(Math.PI / 2));
+    mb.lathe([[0, -0.055], [0.25, -0.055], [0.27, -0.035], [0.27, 0.035], [0.25, 0.055], [0.21, 0.055], [0.2, 0.07], [0.19, 0.045], [0, 0.045]], 28, (t, ph, k) => k === 5 || k === 6 ? lite : g, 0);
+    mb.push([0, 0, 0], M4.rotX(Math.PI)); mb.lathe([[0, -0.045], [0.19, -0.045], [0.2, -0.07], [0.21, -0.055], [0, -0.055]], 28, (t, ph, k) => k === 1 ? lite : g, 0); mb.pop();
+    for (let q = 0; q < 28; q++) { const a = q / 28 * 6.283; mb.box(Math.cos(a) * 0.272 - 0.008, -0.03, Math.sin(a) * 0.272 - 0.008, Math.cos(a) * 0.272 + 0.008, 0.03, Math.sin(a) * 0.272 + 0.008, dark, true, true); }
+    for (const sd of [1, -1]) for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + Math.PI / 2, o = [Math.cos(a) * 0.13, sd * 0.06, Math.sin(a) * 0.13], l = a + 0.628, r = a - 0.628, L = [Math.cos(l) * 0.055, sd * 0.06, Math.sin(l) * 0.055], R = [Math.cos(r) * 0.055, sd * 0.06, Math.sin(r) * 0.055], m = [0, sd * 0.075, 0];
+      if (sd > 0) { mb.tri(m, o, R, lite); mb.tri(m, L, o, lite); } else { mb.tri(m, R, o, lite); mb.tri(m, o, L, lite); } }
+    mb.pop();
+  },
+  mushroom(mb, c) { // a fat stem with a frilly ring, gills under a lumpy spotted cap
+    const cream = hex('#f6ecd8'), gill = hex('#e8d4b8');
+    mb.lathe([[0.1, -0.32], [0.11, -0.28], [0.09, -0.18], [0.075, -0.05], [0, -0.05]], 14, cream, 0.15);
+    mb.lathe([[0.075, -0.13], [0.13, -0.16], [0.12, -0.12], [0.08, -0.1]], 14, shadeC(cream, 0.92), 0);
+    mb.lathe([[0.07, -0.05], [0.27, -0.03], [0.07, -0.02]], 20, (t, ph) => shadeC(gill, 0.85 + 0.15 * Math.abs(Math.sin(ph * 14))), 0);
+    mb.lathe([[0.28, -0.03], [0.3, 0.02], [0.27, 0.1], [0.2, 0.18], [0.1, 0.23], [0, 0.24]], 20, (t, ph) => shadeC(c, 0.92 + 0.1 * Math.sin(ph * 3 + t * 4)), 0.12);
+    [[0.17, 0.13, 0.06, 0.05], [-0.11, 0.17, 0.11, 0.04], [0.02, 0.22, -0.08, 0.035], [-0.14, 0.11, -0.16, 0.045], [0.1, 0.09, -0.2, 0.03], [-0.02, 0.21, 0.07, 0.025], [0.23, 0.05, -0.08, 0.03]].forEach(([x, y, z, r]) => mb.sph([x, y, z], [r, r * 0.45, r], 7, hex('#fffdf6'), 0));
+  },
+  feather(mb, c) { // a quill with a soft vane made of many barbs, a notch in one side and a darker tip
+    mb.push([0, 0, 0], M4.rotZ(0.45));
+    MB.tube(mb, [[0, -0.34, 0], [0.005, 0, 0], [0.02, 0.32, 0]], 0.01, 5, hex('#d8cfbe'));
+    for (let q = 0; q < 30; q++) { const t = q / 29, y = -0.18 + t * 0.48, w = 0.13 * Math.sin(Math.min(1, t * 1.15) * Math.PI) + 0.01, sx = 0.005 + t * 0.015;
+      for (const s of [-1, 1]) { if (s > 0 && q > 12 && q < 15) continue; const col = t > 0.82 ? hex('#ff9f5a') : shadeC(c, 0.9 + (q % 3) * 0.05);
+        mb.tri([sx, y, 0], [sx + s * w, y + 0.06, 0.005 * s], [sx, y + 0.022, 0], col, true); mb.tri([sx, y, 0], [sx, y + 0.022, 0], [sx + s * w, y + 0.06, 0.005 * s], shadeC(col, 0.85), true); } }
+    mb.pop();
+  },
+  crystal(mb, c) { // a cluster of six-sided crystals with sharp tips on a little rock
+    const g = glowC(hex('#7fe0ff')), g2 = glowC(hex('#b8f0ff'));
+    mb.ico(0, -0.3, 0, [0.2, 0.08, 0.18], 0, () => hex('#6a6470'));
+    [[0, 0, 0.11, 0.55, 0], [0.12, 0.04, 0.07, 0.34, 0.5], [-0.1, -0.05, 0.065, 0.3, -0.45], [0.03, 0.1, 0.055, 0.26, 0.9], [-0.04, -0.11, 0.05, 0.22, -1.1]].forEach(([x, z, r, h, tilt], i) => {
+      mb.push([x, -0.28, z], M4.mul3(M4.rotZ(tilt * 0.6), M4.rotX(tilt * 0.4))); mb.cyl(0, 0, 0, r, r * 0.92, h * 0.7, 6, i % 2 ? g2 : g, false); mb.cyl(0, h * 0.7, 0, r * 0.92, 0, h * 0.3, 6, i % 2 ? g : g2, false); mb.pop(); });
+  },
+  gem(mb, c) { // a cut jewel: flat table, slanted crown and a deep pointed bottom
+    const g = glowC(hex('#ff6ad5')), lite = glowC(hex('#ffb0ea')), deep = shadeC(glowC(hex('#c03aa0')), 1);
+    mb.cyl(0, 0.05, 0, 0.25, 0.15, 0.1, 10, g, false); mb.cyl(0, 0.15, 0, 0.15, 0, 0.0005, 10, lite);
+    mb.cyl(0, -0.27, 0, 0, 0.25, 0.32, 10, deep, false);
+    mb.cyl(0, 0.04, 0, 0.255, 0.255, 0.02, 10, lite, false);
+  },
+  relic(mb, c) { // an old clay jar with two handles, a carved band and a glowing stone stopper
+    const clay = hex('#c8a06a'), dk = hex('#8a6a3a');
+    mb.lathe([[0, -0.32], [0.13, -0.32], [0.17, -0.25], [0.2, -0.08], [0.18, 0.06], [0.1, 0.14], [0.09, 0.2], [0.12, 0.22], [0.1, 0.24], [0, 0.24]], 18, (t, ph, k) => k === 3 ? (Math.floor(ph / 6.283 * 16) % 2 ? dk : shadeC(clay, 0.85)) : clay, 0.12);
+    for (const s of [-1, 1]) MB.tube(mb, [[s * 0.1, 0.16, 0], [s * 0.2, 0.15, 0], [s * 0.21, 0.05, 0], [s * 0.18, 0.01, 0]], 0.02, 5, shadeC(clay, 0.9));
+    mb.sph([0, 0.29, 0], [0.07, 0.06, 0.07], 10, glowC(hex('#5ff0e0')), 0);
+  },
+  star(mb, c) { // a puffy five-point star with a soft bevel
+    const g = glowC(hex('#c8fbff')), e = glowC(hex('#ffffff'));
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + Math.PI / 2, o = [Math.cos(a) * 0.33, Math.sin(a) * 0.33, 0], l = a + 0.628, r = a - 0.628, L = [Math.cos(l) * 0.15, Math.sin(l) * 0.15, 0], R = [Math.cos(r) * 0.15, Math.sin(r) * 0.15, 0];
+      for (const sd of [1, -1]) { const m = [0, 0, 0.13 * sd], mo = [o[0] * 0.55, o[1] * 0.55, 0.07 * sd]; const T = (p, q, w, col) => sd > 0 ? mb.tri(p, q, w, col) : mb.tri(p, w, q, col);
+        T(m, R, mo, g); T(m, mo, L, g); T(mo, R, o, e); T(mo, o, L, e); } }
+  },
+  trophy(mb, c) { // a gold cup on a knotted stem, ear handles, a wooden base with a plaque and a star on the lid
+    const g = glowC(hex('#ffc45a')), lite = glowC(hex('#ffe6a0'));
+    mb.rbox(-0.21, -0.46, -0.21, 0.21, -0.32, 0.21, hex('#6a4a2a')); mb.box(-0.1, -0.43, 0.205, 0.1, -0.35, 0.215, hex('#e8d090'), true, true);
+    mb.lathe([[0.13, -0.32], [0.06, -0.29], [0.04, -0.22], [0.07, -0.19], [0.04, -0.16], [0.05, -0.1], [0.12, -0.06], [0.22, 0.02], [0.27, 0.14], [0.28, 0.2], [0.25, 0.21], [0, 0.14]], 22, (t, ph, k) => k === 3 || k === 9 ? lite : g, 0);
+    for (const s of [-1, 1]) MB.tube(mb, [[s * 0.25, 0.15, 0], [s * 0.4, 0.14, 0], [s * 0.38, 0.0, 0], [s * 0.18, -0.04, 0]], 0.028, 6, g);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + Math.PI / 2, o = [Math.cos(a) * 0.08, 0.32 + Math.sin(a) * 0.08, 0], l = a + 0.628, r = a - 0.628, L = [Math.cos(l) * 0.035, 0.32 + Math.sin(l) * 0.035, 0], R = [Math.cos(r) * 0.035, 0.32 + Math.sin(r) * 0.035, 0];
+      mb.tri([0, 0.32, 0.03], R, o, lite); mb.tri([0, 0.32, 0.03], o, L, lite); mb.tri([0, 0.32, -0.03], o, R, lite); mb.tri([0, 0.32, -0.03], L, o, lite); }
+    mb.caps([0, 0.16, 0], [0, 0.25, 0], 0.015, 0.015, 5, g);
+  },
+  cloud(mb, c) { // a fluffy puff, round on top and flat underneath
+    const w = hex('#ffffff'), b = hex('#dfe8f8');
+    for (const [x, y, z, r] of [[0, 0.04, 0, 0.19], [0.16, -0.01, 0.04, 0.14], [-0.17, -0.01, -0.02, 0.15], [0.06, 0.13, -0.03, 0.13], [-0.07, 0.1, 0.06, 0.11], [0.25, -0.04, -0.04, 0.09]]) mb.sph([x, y, z], [r, r * 0.92, r], 12, (nx, ny) => ny < -0.3 ? b : w, 0.2);
+    mb.cyl(0, -0.09, 0, 0.3, 0.3, 0.02, 14, b);
+  },
+  pepper(mb, c) { // a curved chilli with a little green cap and stalk
+    const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push([Math.sin(t * 1.9) * 0.14, 0.16 - t * 0.46, 0]); }
+    MB.tube(mb, pts, t => 0.12 * Math.sin(Math.min(1, (1 - t) * 1.3 + 0.12) * Math.PI / 2) * (t < 0.1 ? 0.85 + t * 1.5 : 1) + 0.008, 12, shadeC(c, 1.02));
+    mb.sph([0, 0.17, 0], [0.1, 0.04, 0.1], 10, hex('#3f9a4a'), 0);
+    MB.tube(mb, [[0, 0.18, 0], [0.02, 0.26, 0], [0.08, 0.3, 0]], 0.022, 6, hex('#4caa52'));
+  },
+  fossil(mb, c) { // a coiled shell fossil set in a chip of stone
+    mb.ico(0, -0.02, -0.04, [0.3, 0.27, 0.07], 0, () => hex('#a89a80'), false, null, (a, b) => 0.08 * Math.sin(a * 6 + b * 4));
+    let prev = null; for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * 6.283 * 2.4, r = 0.02 + t * 0.2, p = [Math.cos(a) * r, Math.sin(a) * r, 0.03]; if (prev) mb.caps(prev, p, 0.012 + t * 0.04, 0.012 + (k + 1) / 60 * 0.04, 8, shadeC(c, 0.85 + (k % 4 === 0 ? 0.25 : 0)), 0); prev = p; }
+  },
+  pearl(mb, c) { // an open oyster with a frilly edge and a shining pearl inside
+    const out = hex('#7a6a80'), inn = hex('#e8dcf0');
+    mb.lathe([[0, -0.1], [0.28, -0.08], [0.31, -0.04], [0.27, -0.03], [0, -0.06]], 20, (t, ph, k) => k >= 2 ? inn : shadeC(out, 0.9 + 0.1 * Math.sin(ph * 12)), 0);
+    mb.push([0, -0.04, -0.24], M4.rotX(-1.0)); mb.lathe([[0, 0.02], [0.27, 0.0], [0.3, -0.03], [0.26, -0.04], [0, -0.03]], 20, (t, ph, k) => k >= 2 ? inn : shadeC(out, 0.9 + 0.1 * Math.sin(ph * 12)), 0); mb.pop();
+    mb.sph([0, 0.06, 0.02], 0.12, 16, glowC(hex('#f6f0ff')), 0);
+  },
+  key(mb, c) { // an old key: a three-loop bow, a collar, a long shaft and cut teeth
+    const g = glowC(hex('#ffd24a')), dk = glowC(hex('#e0a830'));
+    for (const [x, y] of [[0, 0.26], [-0.08, 0.17], [0.08, 0.17]]) { mb.push([x, y, 0], M4.rotX(Math.PI / 2)); mb.tor([0, 0, 0], 0.065, 0.022, 14, 6, g); mb.pop(); }
+    mb.sph([0, 0.19, 0], 0.035, 8, dk, 0);
+    mb.caps([0, 0.1, 0], [0, -0.33, 0], 0.03, 0.03, 8, g); mb.tor([0, 0.08, 0], 0.04, 0.015, 10, 5, dk);
+    mb.rbox(0, -0.33, -0.025, 0.13, -0.27, 0.025, g); mb.rbox(0, -0.24, -0.025, 0.1, -0.19, 0.025, g); mb.rbox(0.08, -0.3, -0.025, 0.13, -0.21, 0.025, dk);
+  },
+  shell(mb, c) { // a scallop: a fan of ribs, two little ears at the hinge
+    mb.push([0, -0.1, 0], M4.rotX(-0.35));
+    for (let k = 0; k < 11; k++) { const a0 = -1.25 + k / 11 * 2.5, a1 = -1.25 + (k + 1) / 11 * 2.5, am = (a0 + a1) / 2, R = 0.3, col = shadeC(c, k % 2 ? 0.86 : 1.04);
+      const h = [0, 0, -0.18], p0 = [Math.sin(a0) * R, 0.02, -0.18 + Math.cos(a0) * R], p1 = [Math.sin(a1) * R, 0.02, -0.18 + Math.cos(a1) * R], pm = [Math.sin(am) * R * 1.02, 0.07, -0.18 + Math.cos(am) * R * 1.02];
+      mb.tri(h, pm, p0, col); mb.tri(h, p1, pm, shadeC(col, 0.95)); mb.tri(h, p0, pm, shadeC(col, 0.7)); mb.tri(h, pm, p1, shadeC(col, 0.7)); }
+    for (const s of [-1, 1]) mb.tri([0, 0.01, -0.2], [s * 0.09, 0.01, -0.22], [s * 0.07, 0.01, -0.12], shadeC(c, 0.8), true);
+    mb.pop();
+  },
+};
 
 // ---------- creatures (friendly, they hop around and run off if you come close) ----------
 const CREATURES = {
