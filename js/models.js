@@ -41,7 +41,7 @@ const MB = {
 
 // ---------- hats ----------
 function hatModel(gl, hat) {
-  const mb = new MeshBuilder(), C = hex, G = c => glowC(hex(c));
+  const mb = new MeshBuilder(), C = hex, G = c => glowC(hex(c)); if (window.NAUTIC_NX) { mb.lowpoly = false; mb.segK = 1; }
   const stripes = (a, b, n) => (t) => (Math.floor(t * n) % 2 ? C(a) : C(b));
   switch (hat) {
     case 'cap': {
@@ -226,8 +226,77 @@ function hatModel(gl, hat) {
       break;
     }
   }
+  if (window.NAUTIC_NX && HAT_NX[hat]) HAT_NX[hat](mb, C, G);
   return mb.build(gl);
 }
+// The rework: every hat gets its own extra hand-placed details (stitching, labels, seams, little charms...).
+const HAT_NX = {
+  cap(mb, C) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; MB.tube(mb, [[0, 0.575, 0], [Math.cos(a) * 0.2, 0.5, Math.sin(a) * 0.2], [Math.cos(a) * 0.3, 0.36, Math.sin(a) * 0.3]].map(p => { const l = Math.hypot(p[0], p[1] - 0.3, p[2]) || 1; const R = 0.275; return [p[0] / l * R * (p[0] || p[2] ? 1.02 : 0), 0.3 + (p[1] - 0.3) / l * R * 1.02, p[2] / l * R * 1.02]; }), 0.005, 4, C('#2a58aa')); } // seams on the crown
+    for (let k = 0; k < 9; k++) { const z = -0.2 + k * 0.05; mb.sph([0.27 + Math.cos(z * 2) * 0.17, 0.355, z], [0.012, 0.004, 0.006], 4, C('#9cc0ff'), 0); } // stitching on the peak
+    for (const k of [-1, 1]) mb.sph([0, 0.5, 0.21 * k], [0.02, 0.02, 0.006], 5, C('#24509a'), 0); }, // little air holes
+  beanie(mb, C) { for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; mb.caps([Math.cos(a) * 0.33, 0.43, Math.sin(a) * 0.33], [Math.cos(a) * 0.22, 0.6, Math.sin(a) * 0.22], 0.012, 0.01, 4, C('#c8414c')); } // knit ribs
+    mb.rbox(0.33, 0.3, -0.05, 0.36, 0.37, 0.05, C('#3b4a6a')); mb.sph([0.362, 0.335, 0], [0.004, 0.02, 0.03], 5, C('#ffffff'), 0); }, // a little woven label
+  tophat(mb, C, G) { mb.tor([0, 0.47, 0], 0.243, 0.012, 24, 5, C('#9a2c26')); mb.push([0.24, 0.47, 0.07], M4.rotZ(Math.PI / 2)); mb.cyl(0, 0, 0, 0.03, 0.03, 0.012, 10, C('#e8c860')); mb.pop(); // a ribbon edge and a gold buckle
+    mb.sph([-0.1, 0.84, 0.1], [0.07, 0.005, 0.05], 8, C('#4a5068'), 0); }, // a soft shine on the top
+  flower(mb, C) { mb.push([0.08, 0.41, 0.2], M4.rotX(-0.5)); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.5; mb.sph([Math.cos(a) * 0.065, 0.035, Math.sin(a) * 0.065], [0.05, 0.022, 0.035], 8, C('#ff6fa8'), 0); } // a second ring of petals
+    for (let k = 0; k < 8; k++) { const a = k * 2.4; mb.sph([Math.cos(a) * 0.03, 0.09, Math.sin(a) * 0.03], 0.008, 4, C('#c8901a'), 0); } mb.pop(); // seeds in the middle
+    mb.push([0.05, 0.42, 0.32], M4.rotY(0.9)); mb.sph([0, 0, 0], [0.06, 0.018, 0.03], 8, C('#3e9a46'), 0); mb.pop(); }, // a second leaf
+  bow(mb, C) { for (const s of [-1, 1]) { mb.push([0, 0.47, s * 0.13], M4.rotX(s * 0.35)); for (const y of [-0.06, 0, 0.06]) mb.caps([0.05, y * 0.6, s * -0.06], [0.06, y, s * 0.08], 0.008, 0.005, 4, C('#d83a7e')); mb.pop(); // folds in the ribbon
+      mb.push([0, 0.42, s * 0.05], M4.rotX(s * 0.5)); mb.sph([0, -0.06, 0], [0.04, 0.08, 0.02], 8, C('#ff5fa2'), 0); mb.pop(); } // two hanging tails
+    mb.sph([0.06, 0.48, 0], 0.018, 6, C('#ffffff'), 0); }, // a pearl in the knot
+  headphones(mb, C, G) { for (const s of [-1, 1]) { mb.tor([0, 0.02, s * 0.44], 0.14, 0.03, 18, 6, C('#454b5e')); mb.push([0, 0.02, s * 0.44], M4.rotX(s * Math.PI / 2)); mb.tor([0, 0, 0], 0.14, 0.03, 18, 6, C('#3a3f50')); mb.pop(); // padded cushions
+      mb.caps([0, -0.1, s * 0.47], [-0.05, -0.2, s * 0.43], 0.012, 0.012, 5, C('#2b2f3d')); } // the cable
+    for (let k = 1; k < 10; k++) { const a = k / 10 * Math.PI; mb.sph([0, 0.05 + Math.sin(a) * 0.43, -Math.cos(a) * 0.41], [0.03, 0.012, 0.03], 6, C('#5a6078'), 0); } }, // a soft pad under the band
+  party(mb, C) { for (let k = 0; k < 14; k++) { const a = k * 1.9, y = 0.42 + (k % 7) * 0.065, r = 0.21 - (y - 0.36) * 0.4; mb.sph([Math.cos(a) * r, y, Math.sin(a) * r], 0.014, 4, C(['#ff6fae', '#5ad0ff', '#7be36b', '#ffffff'][k % 4]), 0); } // confetti dots
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; mb.caps([0, 0.95, 0], [Math.cos(a) * 0.08, 0.98, Math.sin(a) * 0.08], 0.01, 0.004, 4, C('#ffd24a')); } }, // a fluffy pom-pom burst
+  chef(mb, C) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.52; mb.caps([Math.cos(a) * 0.31, 0.37, Math.sin(a) * 0.31], [Math.cos(a) * 0.31, 0.46, Math.sin(a) * 0.31], 0.006, 0.006, 4, C('#dfe3ee')); } // pleats in the band
+    mb.sph([0.08, 0.76, 0.06], [0.08, 0.02, 0.06], 8, C('#f0f2f8'), 0); }, // a soft fold on top
+  cat(mb, C) { for (const s of [-1, 1]) { mb.push([-0.02, 0.33, s * 0.2], M4.rotX(s * 0.3)); for (const a of [-0.3, 0, 0.3]) mb.caps([0.02, 0.03, a * 0.04], [0.03, 0.12, a * 0.08], 0.006, 0.002, 4, C('#f4eef8')); mb.pop(); } // fluffy tufts inside the ears
+    mb.tor([0, 0.31, 0], 0.3, 0.02, 24, 5, C('#3b3542')); }, // the headband under the ears
+  propeller(mb, C) { for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283; mb.caps([Math.cos(a) * 0.29, 0.36, Math.sin(a) * 0.29], [Math.cos(a) * 0.04, 0.565, Math.sin(a) * 0.04], 0.006, 0.006, 4, C('#ffffff')); } // white piping
+    mb.push([0, 0.68, 0], M4.rotY(0.4)); for (const s of [-1, 1]) mb.sph([0.02, 0.004, s * 0.17], [0.02, 0.012, 0.14], 6, C('#8ac8ff'), 0); mb.pop(); }, // a shine on each blade
+  halo(mb, C, G) { mb.tor([0, 0.66, 0], 0.24, 0.012, 26, 5, G('#ffffff')); for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.4; mb.sph([Math.cos(a) * 0.24, 0.66, Math.sin(a) * 0.24], 0.022, 6, G('#fffbe0'), 0); } }, // a bright inner glow and four sparkles
+  wizard(mb, C, G) { mb.push([0.02, 0.93, 0], M4.rotZ(-0.6)); mb.caps([0, 0, 0], [0.1, -0.04, 0], 0.03, 0.012, 6, C('#5b3cc4')); mb.pop(); // the tip flops over
+    mb.push([0.25, 0.45, 0], M4.rotZ(-0.25)); mb.sph([0, 0, 0], [0.012, 0.04, 0.04], 8, G('#fff2a8'), 0); mb.sph([0, 0.04, 0.02], [0.012, 0.02, 0.02], 6, G('#fff2a8'), 0); mb.pop(); // a moon badge on the band
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; mb.sph([Math.cos(a) * 0.43, 0.355, Math.sin(a) * 0.43], [0.02, 0.01, 0.02], 5, C('#ffd24a'), 0); } }, // gold studs on the brim
+  unicorn(mb, C) { mb.push([0.15, 0.4, 0], M4.rotZ(-0.35)); for (let k = 0; k < 7; k++) mb.tor([0, 0.04 + k * 0.045, 0], 0.075 - k * 0.0095, 0.006, 12, 4, C('#ffd6f0')); mb.pop(); // a twist up the horn
+    for (let k = 0; k < 6; k++) mb.sph([-0.12 - k * 0.06, 0.48 - k * 0.04, 0.03 * (k % 2 ? 1 : -1)], 0.035, 6, C(['#ffc0e4', '#d0b8ff', '#a8d4ff', '#b8f0a8', '#fff0a8', '#ffc8a8'][k]), 0); }, // a soft second layer of mane
+  sprout(mb, C) { for (const s of [-1, 1]) { mb.push([0.03, 0.66, s * 0.09], M4.rotX(s * 0.6)); mb.caps([0, 0.012, -0.08], [0, 0.012, 0.08], 0.004, 0.003, 4, C('#4a9a3a')); mb.pop(); } // a vein down each leaf
+    mb.sph([0.02, 0.425, 0], [0.06, 0.02, 0.06], 8, C('#7a5a3a'), 0); mb.sph([0.03, 0.6, 0], 0.012, 5, C('#a8e88a'), 0); }, // a little soil clump and a bud
+  cowboy(mb, C) { mb.tor([0, 0.45, 0], 0.255, 0.012, 24, 5, C('#3a2414')); for (let k = 0; k < 3; k++) mb.sph([0.25, 0.45, -0.03 + k * 0.03], 0.016, 6, C('#e8d8a8'), 0); // a leather band with conchos
+    for (const s of [-1, 1]) mb.sph([0.06, 0.6, s * 0.1], [0.08, 0.02, 0.04], 8, C('#9a6a3a'), 0); mb.sph([0.02, 0.62, 0], [0.1, 0.012, 0.012], 6, C('#8a5a2e'), 0); }, // pinches in the crown
+  winter(mb, C) { for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; mb.sph([Math.cos(a) * 0.318, 0.42, Math.sin(a) * 0.318], 0.012, 5, C('#ffffff'), 0); } // a row of knit snowflake dots
+    for (const s of [-1, 1]) { mb.caps([0, 0.04, s * 0.34], [0.02, -0.12, s * 0.34], 0.01, 0.01, 4, C('#f4f6fb')); mb.sph([0.02, -0.14, s * 0.34], 0.035, 6, C('#f4f6fb'), 0); } }, // ties with pom-poms
+  viking(mb, C) { for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; mb.sph([Math.cos(a) * 0.35, 0.29, Math.sin(a) * 0.35], 0.018, 5, C('#cfd6e2'), 0); } // rivets round the rim
+    mb.caps([0, 0.3, -0.33], [0, 0.6, 0], 0.02, 0.02, 5, C('#a87a3a')); mb.caps([0, 0.3, 0.33], [0, 0.6, 0], 0.02, 0.02, 5, C('#a87a3a')); // a bronze band over the top
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) mb.tor([0, 0.455 + k * 0.04, s * (0.35 + k * 0.035)], 0.06 - k * 0.012, 0.006, 10, 4, C('#d8ccb0')); }, // ridges at the base of the horns
+  mushroom(mb, C) { for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; mb.caps([Math.cos(a) * 0.19, 0.405, Math.sin(a) * 0.19], [Math.cos(a) * 0.41, 0.425, Math.sin(a) * 0.41], 0.004, 0.003, 3, C('#f4d8c0')); } // gills under the cap
+    for (const d of [[0.36, 0.49, -0.12], [-0.33, 0.5, 0.12], [0.12, 0.66, 0.15]]) mb.sph(d, 0.032, 6, C('#fff6ee'), 0); }, // a few smaller spots
+  pirate(mb, C) { mb.push([0.3, 0.5, 0], M4.rotZ(-0.2)); mb.sph([0, 0, 0], [0.012, 0.05, 0.05], 8, C('#f4f4f4'), 0); for (const s of [-1, 1]) mb.caps([0, -0.05, s * 0.06], [0, -0.09, -s * 0.06], 0.008, 0.008, 4, C('#f4f4f4')); mb.pop(); // crossed bones under the skull
+    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + Math.PI / 3; mb.tor([Math.cos(a) * 0.25, 0.53, Math.sin(a) * 0.25], 0.05, 0.008, 10, 4, C('#d8b04a')); } }, // gold trim on the corners
+  miner(mb, C) { mb.tor([0, 0.33, 0], 0.345, 0.014, 24, 5, C('#2a2a2a')); for (let k = 0; k < 2; k++) mb.caps([0.04 + k * 0.08, 0.58, -0.2], [0.04 + k * 0.08, 0.58, 0.2], 0.012, 0.012, 5, C('#e8b420')); // strap and ridges
+    for (let k = 0; k < 5; k++) mb.sph([-0.1 + Math.sin(k) * 0.1, 0.5 + (k % 2) * 0.05, -0.15 + k * 0.07], 0.016, 4, C('#c8a01a'), 0); }, // scuffs from the mine
+  antenna(mb, C, G) { for (let k = 0; k < 3; k++) mb.tor([0, 0.47 + k * 0.08, 0], 0.03, 0.008, 10, 4, C('#9aa0ac')); mb.sph([0, 0.42, 0], [0.06, 0.02, 0.06], 8, C('#9aa0ac'), 0); // a coil and a base
+    mb.tor([0.02, 0.82, 0], 0.11, 0.006, 16, 4, G('#c8ffb8')); }, // a glowing ring round the bulb
+  bunny(mb, C) { for (const s of [-1, 1]) { mb.push([-0.04, 0.38, s * 0.13], M4.mul3(M4.rotX(s * 0.2), M4.rotZ(0.15))); mb.push([0, 0.38, 0], M4.rotZ(-0.6)); mb.sph([0, 0.03, 0], [0.06, 0.07, 0.035], 8, C('#f8f4f4'), 0); mb.pop(); mb.pop(); } // the tips bend over
+    mb.tor([0, 0.38, 0], 0.18, 0.015, 18, 4, C('#e8e2ea')); }, // the band they sit on
+  cone(mb, C) { for (let k = 0; k < 8; k++) mb.sph([-0.22 + (k % 4) * 0.13, 0.415, (k < 4 ? 1 : -1) * 0.2], [0.03, 0.005, 0.02], 5, C('#c85a10'), 0); // scuffs on the base
+    mb.tor([0, 0.4, 0], 0.2, 0.012, 18, 4, C('#e06a12')); }, // a lip where it meets the base
+  bucket(mb, C) { for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; mb.sph([Math.cos(a) * 0.4, 0.285, Math.sin(a) * 0.4], [0.008, 0.004, 0.008], 3, C('#5a6a34'), 0); } // stitching round the brim
+    for (const s of [-1, 1]) mb.tor([0, 0.5, s * 0.285], 0.018, 0.006, 8, 4, C('#c8ccd8')); }, // two little eyelets
+  helmet(mb, C) { mb.caps([0.0, 0.5, 0], [-0.45, 0.15, 0], 0.012, 0.012, 5, C('#ffffff')); // a racing stripe down the back
+    for (const s of [-1, 1]) mb.sph([0.22, 0.12, s * 0.42], 0.03, 6, C('#c8ccd4'), 0); // hinges for the visor
+    for (let k = 0; k < 4; k++) mb.sph([-0.15 - k * 0.06, 0.5 - k * 0.04, 0.12], [0.022, 0.008, 0.016], 5, C('#2a2e3a'), 0); }, // vents
+  headband(mb, C) { mb.push([-0.38, 0.27, 0], null); mb.sph([0, 0, 0], [0.05, 0.06, 0.07], 8, C('#c82a30'), 0); mb.pop(); // the knot
+    for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283; mb.sph([Math.cos(a) * 0.37, 0.32, Math.sin(a) * 0.37], [0.01, 0.004, 0.01], 3, C('#ff6a6e'), 0); } }, // a stitched edge
+  grad(mb, C) { for (let k = 0; k < 10; k++) { const t = k / 9; mb.caps([0.3 + t * 0.005, 0.44, 0.3], [0.3 + Math.sin(k) * 0.03, 0.33, 0.3 + Math.cos(k) * 0.03], 0.004, 0.003, 3, C('#ffd24a')); } // a loose tassel
+    mb.tor([0, 0.33, 0], 0.31, 0.01, 24, 4, C('#3a3e4c')); }, // the cap band
+  crown(mb, C, G) { for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; mb.sph([Math.cos(a) * 0.31, 0.33, Math.sin(a) * 0.31], 0.012, 4, C('#fff0b0'), 0); } // a beaded rim
+    mb.lathe([[0.27, 0.32], [0.2, 0.42], [0.08, 0.48], [0, 0.49]], 18, C('#b02a3a'), 0); }, // a velvet cushion inside
+  stormcloud(mb, C) { for (let k = 0; k < 4; k++) { const a = k * 1.7; mb.caps([Math.cos(a) * 0.13, 0.7, Math.sin(a) * 0.12], [Math.cos(a) * 0.13 - 0.01, 0.63, Math.sin(a) * 0.12], 0.006, 0.006, 4, C('#b8e0ff')); } // more rain
+    mb.sph([0.08, 0.98, 0.04], [0.07, 0.05, 0.07], 8, C('#f4f6fc'), 0); }, // a bright puff on top
+  starcrown(mb, C, G) { mb.tor([0, 0.4, 0], 0.27, 0.012, 24, 4, G('#fff6c8')); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + 0.3; mb.sph([Math.cos(a) * 0.3, 0.4, Math.sin(a) * 0.3], 0.014, 4, G('#ffffff'), 0); } }, // a glowing band and little sparkles
+};
 
 // ---------- gadgets (drawn on top of the ball like a hat, but they don't roll) ----------
 function gadgetModel(gl, id) {
