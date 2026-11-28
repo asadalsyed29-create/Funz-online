@@ -469,4 +469,93 @@ function buildStructure(mb, p, s, item, L, rnd) {
       s.lights.push({ p: L(0, 1.5, 3), r: 8, c: [0.6, 0.9, 1] }); break;
     }
   }
+  if (window.NAUTIC_NX && STRUCT_LIFE_NX[p.type]) STRUCT_LIFE_NX[p.type](mb, H, C, rnd, s, L);
 }
+
+// ---------- the reworked structures (owner beta): each place gets its own lived-in details ----------
+// small props, each made for one place only; everything stands a little into the ground so slopes don't leave gaps
+const NXP = {
+  at(mb, x, z, a, fn) { mb.push([x, 0, z], M4.rotY(a)); fn(); mb.pop(); },
+  barrel(mb, C, x, z, col = '#8a5d38') { mb.push([x, -0.3, z]); mb.lathe([[0.32, 0], [0.38, 0.35], [0.4, 0.6], [0.38, 0.85], [0.32, 1.2], [0, 1.2]], 10, (t, ph, k) => k === 1 || k === 3 ? C('#4a4a50') : C(col), 0.1); mb.pop(); },
+};
+const STRUCT_LIFE_NX = {
+  ruins(mb, H, C, rnd) { // a broken well, a toppled statue, swords stuck in the grass and a tattered banner on a pole
+    NXP.at(mb, -12, 3, 0.3, () => { mb.cyl(0, -0.4, 0, 1.1, 1.1, 1.3, 10, C('#8a857b')); mb.cyl(0, 0.85, 0, 0.85, 0.85, 0.05, 10, C('#2a3a4a')); for (const s of [-1, 1]) H.flatBox(s * 1.0 - 0.08, 0.9, -0.08, s * 1.0 + 0.08, 2.6, 0.08, BC.woodD); H.flatBox(-1.1, 2.5, -0.1, 1.1, 2.7, 0.1, BC.woodD); mb.cyl(0, 1.6, 0, 0.18, 0.18, 0.3, 8, C(BC.wood)); });
+    NXP.at(mb, 12, -4, 1.2, () => { mb.push([0, 0.4, 0], M4.rotZ(Math.PI / 2)); mb.lathe([[0.35, -1.6], [0.3, -0.6], [0.4, 0.2], [0.3, 0.8], [0.25, 1.1], [0, 1.2]], 8, C('#9c978d'), 0.1); mb.pop(); mb.ico(1.6, 0.35, 0.3, 0.38, 0, () => C('#8c877d')); H.box(-2.2, -0.3, -0.6, -1.3, 0.5, 0.6, '#8a857b'); });
+    for (let k = 0; k < 4; k++) { const a = 2.2 + k * 0.35, x = Math.cos(a) * 11.5, z = Math.sin(a) * 11.5; mb.push([x, 0, z], M4.mul3(M4.rotY(k), M4.rotZ(0.25 - k * 0.15))); mb.box(-0.04, -0.2, -0.015, 0.04, 1.0, 0.015, C('#b8c0cc')); mb.box(-0.18, 1.0, -0.03, 0.18, 1.06, 0.03, C('#6a5030')); mb.caps([0, 1.06, 0], [0, 1.3, 0], 0.03, 0.03, 4, C('#4a3020')); mb.pop(); }
+    NXP.at(mb, -4, 12, 0, () => { mb.caps([0, -0.3, 0], [0, 4.2, 0], 0.06, 0.05, 5, C(BC.woodD)); mb.quad([0.05, 4.1, 0], [1.4, 3.95, 0.05], [1.3, 2.6, 0.1], [0.05, 2.7, 0], C('#a8343a'), true); mb.tri([1.3, 2.6, 0.1], [0.05, 2.7, 0], [0.7, 2.2, 0.06], C('#8a2a30'), true); mb.quad([0.05, 4.1, 0], [0.05, 2.7, 0], [1.3, 2.6, 0.1], [1.4, 3.95, 0.05], C('#8a2a30'), true); });
+  },
+  circle(mb, H, C) { // moonstone lamps on short posts and three offering bowls with glowing petals
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + 0.4, x = Math.cos(a) * 8.2, z = Math.sin(a) * 8.2; mb.cyl(x, -0.3, z, 0.18, 0.14, 1.3, 5, C('#6e6a74')); mb.ico(x, 1.18, z, 0.17, 1, () => glowC(C('#dfe6ff'))); }
+    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + 1.1, x = Math.cos(a) * 4.4, z = Math.sin(a) * 4.4; mb.push([x, 1.35, z]); mb.lathe([[0.1, 0], [0.32, 0.12], [0.36, 0.22], [0, 0.18]], 10, C('#8a8692'), 0); for (let q = 0; q < 5; q++) mb.sph([Math.cos(q * 1.26) * 0.15, 0.22, Math.sin(q * 1.26) * 0.15], [0.07, 0.025, 0.04], 5, glowC(C(q % 2 ? '#c8b0ff' : '#9ab8ff')), 0); mb.pop(); }
+  },
+  village(mb, H, C) { // hay bales, a scarecrow over a little vegetable patch and a washing line
+    for (const [x, z, a] of [[-12, -1, 0.2], [-12.6, 0.6, 1.4], [-11.6, 1.8, 0.7]]) { mb.push([x, 0.25, z], M4.mul3(M4.rotY(a), M4.rotX(Math.PI / 2))); mb.cyl(0, -0.55, 0, 0.55, 0.55, 1.1, 12, C('#e0c060')); for (const yy of [-0.25, 0.25]) mb.tor([0, yy, 0], 0.56, 0.02, 14, 3, C('#8a5d38')); mb.pop(); }
+    NXP.at(mb, 1, 12, 0, () => { for (let r = 0; r < 3; r++) { H.deco(-2, -0.05, -1 + r * 0.9, 2, 0.12, -0.6 + r * 0.9, '#5a3e26'); for (let k = 0; k < 6; k++) mb.ico(-1.7 + k * 0.68, 0.3, -0.8 + r * 0.9, 0.2, 0, () => C(r === 1 ? '#e07a2a' : '#4a9a4a')); }
+      mb.caps([0, -0.3, 1.8], [0, 2.4, 1.8], 0.05, 0.05, 4, C(BC.woodD)); mb.caps([-0.9, 1.7, 1.8], [0.9, 1.7, 1.8], 0.04, 0.04, 4, C(BC.woodD)); mb.box(-0.32, 1.1, 1.65, 0.32, 1.85, 1.95, C('#4a7ac8')); mb.sph([0, 2.15, 1.8], 0.26, 8, C('#e8d0a0'), 0); mb.cyl(0, 2.3, 1.8, 0.45, 0.2, 0.25, 10, C('#c8a050')); for (const s of [-1, 1]) mb.box(s * 0.9 - 0.08, 1.4, 1.75, s * 0.9 + 0.08, 1.75, 1.85, C('#e0c060')); });
+    NXP.at(mb, -2, -11, 0.2, () => { for (const x of [-2, 2]) mb.caps([x, -0.3, 0], [x, 2.0, 0], 0.05, 0.05, 4, C(BC.woodD)); MB.tube(mb, [[-2, 1.95, 0], [0, 1.8, 0], [2, 1.95, 0]], 0.01, 3, C('#e8e0d0'));
+      [['#e05a5a', -1.4], ['#f2f2f2', -0.6], ['#5a8ae0', 0.3], ['#f0c040', 1.2]].forEach(([c, x], i) => mb.quad([x - 0.3, 1.85, 0.01], [x + 0.3, 1.85, 0.01], [x + 0.28, 1.1 + i % 2 * 0.2, 0.01], [x - 0.28, 1.15 + i % 2 * 0.2, 0.01], C(c), true)); });
+  },
+  tower(mb, H, C) { // barrels, an archery target with arrows, and a rack of spears
+    NXP.barrel(mb, C, 6.5, 5.5); NXP.barrel(mb, C, 7.3, 6.2, '#7a5030'); NXP.barrel(mb, C, 6.6, 6.6);
+    NXP.at(mb, -8, 4, 1.2, () => { for (const s of [-1, 1]) mb.caps([s * 0.6, -0.3, -0.3], [s * 0.3, 1.6, 0.1], 0.05, 0.05, 4, C(BC.woodD)); mb.push([0, 1.3, 0.15], M4.rotX(-0.2 + Math.PI / 2)); for (let r = 0; r < 4; r++) mb.cyl(0, -0.06 - r * 0.001, 0, 0.75 - r * 0.18, 0.75 - r * 0.18, 0.12 + r * 0.004, 18, C(['#f2ead8', '#c8343a', '#f2ead8', '#ffcf3a'][r]), true); mb.pop();
+      for (const [x, y] of [[0.1, 1.4], [-0.25, 1.1], [0.35, 1.0]]) mb.caps([x, y, 0.3], [x - 0.05, y + 0.05, 0.9], 0.012, 0.012, 3, C('#8a6a4a')); });
+    NXP.at(mb, -6.5, -7.5, 0.6, () => { H.flatBox(-1.1, 0.9, -0.12, 1.1, 1.05, 0.12, BC.woodD); for (const s of [-1, 1]) H.flatBox(s - 0.06, -0.3, -0.06, s + 0.06, 1.1, 0.06, BC.woodD); for (let k = 0; k < 5; k++) { const x = -0.8 + k * 0.4; mb.caps([x, 0, 0.1], [x, 2.3, 0.15], 0.025, 0.025, 4, C(BC.wood)); mb.cone(x, 2.3, 0.15, 0.06, 0.25, 4, C('#b8c0cc')); } });
+  },
+  bigtree(mb, H, C) { // a picnic rug with a basket, log seats round a fire ring and glowing mushrooms on the roots
+    NXP.at(mb, 10, 6, 0.4, () => { H.deco(-1.2, -0.02, -0.9, 1.2, 0.05, 0.9, '#d84a4a'); for (let k = 0; k < 4; k++) H.deco(-1.2 + k * 0.6 + 0.2, 0.05, -0.9, -1.0 + k * 0.6 + 0.2, 0.06, 0.9, '#f2ead8'); mb.box(0.4, 0.05, -0.2, 0.9, 0.45, 0.2, C('#c89a5a')); MB.tube(mb, [[0.45, 0.45, 0], [0.65, 0.75, 0], [0.85, 0.45, 0]], 0.025, 4, C('#a07a46')); });
+    NXP.at(mb, -10, 8, 0, () => { for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; mb.ico(Math.cos(a) * 0.8, 0.05, Math.sin(a) * 0.8, 0.22, 0, () => C('#7a7670')); } for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + 0.5; mb.push([Math.cos(a) * 2, 0.25, Math.sin(a) * 2], M4.mul3(M4.rotY(-a), M4.rotX(Math.PI / 2))); mb.cyl(0, -0.7, 0, 0.3, 0.3, 1.4, 8, C('#6a4a2e')); mb.pop(); } mb.cone(0, 0, 0, 0.4, 0.8, 6, glowC(C('#ff9a3a'))); });
+    for (let k = 0; k < 9; k++) { const a = k * 0.7 + 3.5, d = 6.5 + (k % 3) * 0.7, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.25 + (k % 3) * 0.12; mb.caps([x, -0.1, z], [x, h, z], 0.04, 0.035, 5, C('#e8e0d0')); mb.sph([x, h, z], [0.12 + h * 0.2, 0.06, 0.12 + h * 0.2], 7, glowC(C(k % 2 ? '#6ff2d6' : '#9ab8ff')), 0); }
+  },
+  cabin(mb, H, C) { // a woodpile, an axe in a chopping stump and an upturned canoe
+    NXP.at(mb, 7, -3, 1.57, () => { for (let r = 0; r < 4; r++) for (let k = 0; k < 6 - r; k++) { mb.push([-1.0 + k * 0.4 + r * 0.2, 0.18 + r * 0.33, 0], M4.rotX(Math.PI / 2)); mb.cyl(0, -0.7, 0, 0.17, 0.17, 1.4, 7, C(k % 2 ? '#8a5d38' : '#7a5030')); mb.pop(); } });
+    NXP.at(mb, 5, -6, 0, () => { mb.cyl(0, -0.3, 0, 0.42, 0.4, 0.85, 10, C('#6a4a2e')); mb.cyl(0, 0.55, 0, 0.4, 0.4, 0.01, 10, C('#c89a62')); mb.push([0.1, 0.55, 0], M4.rotZ(0.5)); mb.caps([0, 0, 0], [0, 0.85, 0], 0.03, 0.03, 4, C('#a07a46')); mb.box(-0.02, -0.05, -0.18, 0.02, 0.12, 0.05, C('#b8c0cc')); mb.pop(); });
+    NXP.at(mb, -8, 2, 0.3, () => { mb.push([0, 0.3, 0], M4.rotZ(Math.PI)); mb.sph([0, 0, 0], [2.2, 0.4, 0.45], 12, C('#c8502a'), 0); mb.pop(); mb.caps([-1.5, 0.1, 0.7], [1.2, 0.1, 0.9], 0.03, 0.03, 4, C('#c89a62')); mb.box(1.2, 0.05, 0.75, 1.6, 0.12, 1.05, C('#c89a62')); });
+  },
+  pyramid(mb, H, C) { // two cracked jars, a fallen cat head statue and a small palm by the steps
+    NXP.at(mb, 10, 9, 0, () => { for (const [x, sc] of [[0, 1], [0.9, 0.75]]) { mb.push([x, -0.1, 0], null, sc); mb.lathe([[0.2, 0], [0.45, 0.4], [0.5, 0.8], [0.3, 1.2], [0.2, 1.35], [0.26, 1.42], [0, 1.4]], 12, (t, ph, k) => k === 2 ? C('#3a5ab0') : C('#d89a5a'), 0.1); mb.pop(); } });
+    NXP.at(mb, -11, 8, 2.4, () => { mb.ico(0, 0.7, 0, [0.9, 0.85, 0.8], 1, () => C('#d8b878')); for (const s of [-1, 1]) mb.cone(-0.2, 1.3, s * 0.45, 0.28, 0.6, 4, C('#c8a868')); mb.ico(0.75, 0.75, 0.25, 0.1, 0, () => C('#2a6ab0')); mb.ico(0.75, 0.75, -0.25, 0.1, 0, () => C('#2a6ab0')); });
+    NXP.at(mb, 12, -6, 0, () => { MB.tube(mb, [[0, -0.2, 0], [0.3, 1.5, 0], [0.8, 3.2, 0.2]], t => 0.16 - t * 0.06, 6, C('#8a6a44')); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; mb.tri2([0.8, 3.2, 0.2], [0.8 + Math.cos(a) * 1.6, 2.6, 0.2 + Math.sin(a) * 1.6], [0.8 + Math.cos(a + 0.35) * 1.3, 2.9, 0.2 + Math.sin(a + 0.35) * 1.3], C('#4a9a3a')); } });
+  },
+  pod(mb, H, C) { // scattered hull panels, a blinking rescue beacon and a dragged power cable
+    for (let k = 0; k < 6; k++) { const a = k * 1.1 + 0.3, d = 11 + (k % 3), x = Math.cos(a) * d, z = Math.sin(a) * d; mb.push([x, 0.05, z], M4.mul3(M4.rotY(a), M4.rotX(0.2 + k * 0.1))); mb.box(-0.6, -0.06, -0.4, 0.6, 0.06, 0.4, C(k % 2 ? '#c8ccd8' : '#9aa0b0')); mb.box(-0.4, 0.06, -0.05, 0.4, 0.08, 0.05, C('#e85a3a'), true, true); mb.pop(); }
+    NXP.at(mb, -12, -3, 0, () => { mb.cyl(0, -0.2, 0, 0.6, 0.45, 0.5, 6, C('#5a6070')); mb.cyl(0, 0.3, 0, 0.08, 0.06, 2.0, 5, C('#9aa0b0')); mb.ico(0, 2.4, 0, 0.22, 1, () => glowC(C('#ff5a5a'))); });
+    MB.tube(mb, [[-9, 0.6, 0], [-11, 0.05, 1.5], [-12.4, 0.05, -1.0], [-12, 0.2, -3]], 0.07, 5, C('#2a2c34'));
+  },
+  igloo(mb, H, C) { // a wooden sled, a fish drying rack and snowballs stacked in a pile
+    NXP.at(mb, 9, 5, 0.5, () => { for (const s of [-1, 1]) MB.tube(mb, [[-1, 0.05, s * 0.4], [0.9, 0.05, s * 0.4], [1.2, 0.3, s * 0.4]], 0.04, 4, C('#8a5d38')); for (let k = 0; k < 5; k++) H.flatBox(-0.9 + k * 0.38, 0.3, -0.5, -0.65 + k * 0.38, 0.36, 0.5, BC.woodL); for (const x of [-0.7, 0.6]) for (const s of [-1, 1]) mb.caps([x, 0.05, s * 0.4], [x, 0.3, s * 0.4], 0.03, 0.03, 4, C('#8a5d38')); });
+    NXP.at(mb, -9, 6, 1.1, () => { for (const x of [-1, 1]) mb.caps([x, -0.3, 0], [x, 1.8, 0], 0.05, 0.05, 4, C(BC.woodD)); mb.caps([-1.1, 1.7, 0], [1.1, 1.7, 0], 0.04, 0.04, 4, C(BC.woodD)); for (let k = 0; k < 4; k++) { const x = -0.6 + k * 0.4; mb.sph([x, 1.35, 0], [0.07, 0.25, 0.03], 6, C(k % 2 ? '#a8b8c8' : '#c8a87a'), 0); mb.tri2([x, 1.08, 0], [x - 0.08, 0.98, 0], [x + 0.08, 0.98, 0], C('#8a9aa8')); } });
+    for (const [x, y, z] of [[10, 0.2, -4], [10.4, 0.2, -3.6], [9.7, 0.2, -3.5], [10.05, 0.52, -3.7]]) mb.sph([x, y, z], 0.22, 8, C('#f4f8fc'), 0.15);
+  },
+  frozen(mb, H, C) { // clusters of ice spikes and a frozen banner
+    for (let k = 0; k < 5; k++) { const a = k * 1.3 + 0.5, d = 9.5 + (k % 2) * 1.5, x = Math.cos(a) * d, z = Math.sin(a) * d; for (let q = 0; q < 4; q++) { const b = q * 1.6 + k, h = 0.8 + ((q + k) % 3) * 0.5; mb.push([x + Math.cos(b) * 0.3, -0.2, z + Math.sin(b) * 0.3], M4.mul3(M4.rotY(b), M4.rotZ(0.25))); mb.cyl(0, 0, 0, 0.16, 0, h, 5, glowC(C(q % 2 ? '#bfe8ff' : '#e0f6ff'))); mb.pop(); } }
+    NXP.at(mb, -10, -5, 0.4, () => { mb.caps([0, -0.3, 0], [0, 3.5, 0], 0.05, 0.05, 5, C('#a8c8e0')); mb.quad([0.05, 3.4, 0], [1.2, 3.4, 0], [1.2, 2.0, 0], [0.05, 2.0, 0], C('#5a8ac8'), true); for (let k = 0; k < 5; k++) { const L2 = 0.25 + (k % 2) * 0.15; mb.cyl(0.2 + k * 0.22, 2.0 - L2, 0, 0, 0.04, L2, 4, glowC(C('#e0f6ff'))); } });
+  },
+  stilts(mb, H, C) { // a bubbling cauldron, a row of jars on a plank shelf and a crooked signpost
+    NXP.at(mb, 8, 7, 0, () => { mb.lathe([[0, -0.1], [0.45, 0.0], [0.6, 0.4], [0.55, 0.75], [0.5, 0.8], [0, 0.78]], 12, C('#2a2a30'), 0.1); mb.cyl(0, 0.72, 0, 0.5, 0.5, 0.03, 12, glowC(C('#7aff6a'))); for (let k = 0; k < 4; k++) mb.sph([Math.cos(k * 1.7) * 0.25, 0.8, Math.sin(k * 1.7) * 0.25], 0.07, 6, glowC(C('#b8ff9a')), 0); for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283; mb.caps([Math.cos(a) * 0.5, -0.3, Math.sin(a) * 0.5], [Math.cos(a) * 0.45, 0.2, Math.sin(a) * 0.45], 0.04, 0.04, 4, C('#2a2a30')); } });
+    NXP.at(mb, -9, 6, 0.9, () => { H.flatBox(-1.2, 0.9, -0.2, 1.2, 1.0, 0.2, BC.woodD); for (const s of [-1, 1]) H.flatBox(s * 1.1 - 0.05, -0.3, -0.05, s * 1.1 + 0.05, 1.0, 0.05, BC.woodD); ['#7aff6a', '#c86aff', '#ffb03a', '#6ab8ff'].forEach((c, k) => { mb.push([-0.8 + k * 0.52, 1.0, 0]); mb.lathe([[0.12, 0], [0.15, 0.2], [0.07, 0.35], [0.07, 0.42], [0, 0.42]], 8, glowC(C(c)), 0); mb.pop(); }); });
+    NXP.at(mb, 2, -11, 0.2, () => { mb.push([0, 0, 0], M4.rotZ(0.12)); mb.caps([0, -0.3, 0], [0, 2.4, 0], 0.06, 0.05, 5, C('#4a3a2a')); mb.box(0.05, 1.8, -0.05, 1.2, 2.1, 0.05, C('#6a5a3a')); mb.box(-1.0, 1.35, -0.05, -0.05, 1.6, 0.05, C('#5a4a30')); mb.pop(); });
+  },
+  arch(mb, H, C) { // loose crystal shards, a mine cart on a bit of rail and a pickaxe left on a rock
+    for (let k = 0; k < 7; k++) { const a = k * 0.95, d = 8.5 + (k % 3), x = Math.cos(a) * d, z = Math.sin(a) * d; mb.push([x, -0.1, z], M4.mul3(M4.rotY(a), M4.rotZ(0.3 * ((k % 3) - 1)))); mb.cyl(0, 0, 0, 0.14, 0, 0.6 + (k % 3) * 0.2, 6, glowC(C(['#c86aff', '#6ad8ff', '#ff6ad5'][k % 3]))); mb.pop(); }
+    NXP.at(mb, 10, -6, 0.7, () => { for (const s of [-1, 1]) H.deco(-2.5, -0.02, s * 0.45 - 0.04, 2.5, 0.08, s * 0.45 + 0.04, BC.metalD); for (let k = 0; k < 7; k++) H.deco(-2.3 + k * 0.75, -0.05, -0.65, -2.1 + k * 0.75, 0.04, 0.65, BC.woodD); mb.box(-0.6, 0.3, -0.45, 0.6, 1.0, 0.45, C('#6a7080')); for (const x of [-0.4, 0.4]) for (const s of [-1, 1]) { mb.push([x, 0.2, s * 0.47], M4.rotX(Math.PI / 2)); mb.cyl(0, -0.04, 0, 0.18, 0.18, 0.08, 8, C('#3a3a40')); mb.pop(); } for (let k = 0; k < 4; k++) mb.cyl(-0.3 + k * 0.2, 1.0, (k % 2) * 0.2 - 0.1, 0.1, 0, 0.35, 5, glowC(C('#c86aff'))); });
+  },
+  shroomring(mb, H, C) { // a ring of small mushrooms and glowing fairy dots hanging in the air
+    for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, x = Math.cos(a) * 9, z = Math.sin(a) * 9, h = 0.35 + (k % 4) * 0.12; mb.caps([x, -0.1, z], [x, h, z], 0.05, 0.05, 5, C('#f2ead8')); mb.push([x, h, z]); mb.lathe([[0.25, -0.02], [0.24, 0.06], [0.14, 0.14], [0, 0.17]], 9, C(k % 3 ? '#e0443c' : '#ffb03a'), 0.1); mb.pop(); }
+    for (let k = 0; k < 12; k++) { const a = k * 2.1, d = 4 + (k % 4) * 1.3; mb.ico(Math.cos(a) * d, 1.6 + (k % 3) * 0.7, Math.sin(a) * d, 0.06, 0, () => glowC(C(k % 2 ? '#fff2a8' : '#b8ffda'))); }
+  },
+  wreck(mb, H, C) { // a half-buried treasure chest, crates washed up and a coil of rope
+    NXP.at(mb, -10, 6, 0.5, () => { mb.box(-0.6, -0.2, -0.4, 0.6, 0.45, 0.4, C('#7a4a26')); mb.push([0, 0.45, -0.4], M4.rotX(-0.9)); mb.box(-0.6, 0, 0, 0.6, 0.08, 0.8, C('#6a4020')); mb.pop(); for (const x of [-0.45, 0.45]) mb.box(x - 0.05, -0.2, -0.42, x + 0.05, 0.47, 0.42, C('#d8b04a')); for (let k = 0; k < 6; k++) mb.cyl(-0.35 + k * 0.14, 0.42, (k % 2) * 0.12 - 0.06, 0.07, 0.07, 0.02, 8, glowC(C('#ffcf3a'))); });
+    for (const [x, z, a] of [[9, 8, 0.3], [10.2, 7.4, 1.2], [9.6, 9.2, 0.8]]) NXP.at(mb, x, z, a, () => { H.box(-0.4, -0.15, -0.4, 0.4, 0.62, 0.4, '#a07a4a'); H.deco(-0.42, 0.18, -0.42, 0.42, 0.26, 0.42, '#6a4a2a'); });
+    NXP.at(mb, 7, -10, 0, () => { for (let k = 0; k < 4; k++) mb.tor([0, 0.05 + k * 0.08, 0], 0.4 - k * 0.04, 0.04, 14, 4, C('#c8b088')); });
+  },
+  lighthouse(mb, H, C) { // striped buoys, lobster pots stacked up and a little rowing boat pulled up on the shore
+    for (const [x, z, c] of [[11, 4, '#e8443a'], [12, -2, '#f2f2f2']]) { mb.push([x, -0.2, z]); mb.lathe([[0, 0], [0.4, 0.1], [0.45, 0.5], [0.3, 0.9], [0.05, 1.1], [0, 1.1]], 10, (t, ph, k) => k % 2 ? C(c) : C(c === '#f2f2f2' ? '#e8443a' : '#f2f2f2'), 0.1); mb.pop(); }
+    NXP.at(mb, -10, 7, 0.4, () => { for (const [x, y] of [[0, 0], [0.9, 0], [0.45, 0.6]]) { mb.box(x - 0.4, y - 0.1, -0.3, x + 0.4, y + 0.48, 0.3, C('#8a6a44'), true, true); for (let k = 0; k < 4; k++) mb.box(x - 0.4, y - 0.1 + k * 0.15, -0.31, x + 0.4, y - 0.08 + k * 0.15, 0.31, C('#5a4a30'), true, true); } });
+    NXP.at(mb, -11, -5, 1.0, () => { mb.push([0, 0.25, 0]); mb.sph([0, 0, 0], [1.4, 0.35, 0.55], 12, (x, y) => y > 0.6 ? C('#f2ead8') : C('#3a7ab8'), 0); mb.pop(); mb.box(-0.6, 0.35, -0.45, -0.4, 0.42, 0.45, C(BC.woodL)); mb.box(0.3, 0.35, -0.45, 0.5, 0.42, 0.45, C(BC.woodL)); mb.caps([-0.2, 0.45, 0.4], [1.3, 0.3, 1.2], 0.025, 0.025, 4, C(BC.woodL)); });
+  },
+  cave(mb, H, C) { // a stack of supply crates, a pickaxe and a lantern hanging from a post at the entrance
+    NXP.at(mb, 6, 6, 0.3, () => { H.box(-0.45, -0.2, -0.45, 0.45, 0.6, 0.45, '#8a6a44'); H.box(0.5, -0.2, -0.3, 1.2, 0.45, 0.4, '#7a5a38'); H.box(-0.3, 0.6, -0.3, 0.35, 1.15, 0.3, '#9a7a50'); mb.push([1.6, 0.05, 0], M4.rotY(0.5)); mb.caps([0, 0, 0], [0, 0, 1.0], 0.03, 0.03, 4, C('#a07a46')); MB.tube(mb, [[-0.35, 0.02, 1.0], [0, 0.08, 1.05], [0.35, 0.02, 1.0]], 0.03, 4, C('#8a909a')); mb.pop(); });
+    NXP.at(mb, -5, 7, 0, () => { mb.caps([0, -0.3, 0], [0, 2.5, 0], 0.07, 0.06, 5, C(BC.woodD)); mb.caps([0, 2.4, 0], [0.7, 2.4, 0], 0.04, 0.04, 4, C(BC.woodD)); mb.cyl(0.7, 1.9, 0, 0.12, 0.12, 0.3, 6, glowC(C('#ffd890')), false); mb.cyl(0.7, 2.2, 0, 0.15, 0.03, 0.12, 6, C('#2a2c34')); });
+  },
+};
