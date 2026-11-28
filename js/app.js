@@ -725,7 +725,7 @@
       names: new Map((s.names || []).filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string')), pending: new Set(),
     };
     G.me = { id: 'me', ...G.profile, p: body.p, R: body.R, r: body.r };
-    G.test = !!(server && server.test); G.modPow = {};
+    G.test = !!(server && server.test); G.modPow = {}; G.chatHist = G.test ? [] : loadChat();
     loadMods(server);
     await connectWorld(true);
   }
@@ -784,7 +784,7 @@
   }
 
   function enterGame() {
-    G.entered = true;
+    G.entered = true; showOldChat();
     $('menu').classList.add('hidden'); $('serversBtn').disabled = false; menuMsg('');
     $('hud').appendChild($('wardrobe')); $('wardrobe').classList.add('hidden');
     $('hud').classList.remove('hidden'); $('chat').classList.remove('hidden'); $('toast').classList.add('hidden');
@@ -992,7 +992,7 @@
       dev: cleanText(m.dev).slice(0, 40), devType: ['phone', 'tablet', 'computer'].includes(m.devType) ? m.devType : '',
       p: okVec(pos) ? pos : defaultSpawn() });
     const nonce = Math.random().toString(36).slice(2) + Date.now(); G.nonces.set(id, nonce); G.nonces.set('id' + id, nonce);
-    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], drops: [...G.drops.values()], wx: G.wx, clouds: G.game.extraClouds || [] });
+    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], drops: [...G.drops.values()], wx: G.wx, clouds: G.game.extraClouds || [], chat: G.chatHist.map(c => ({ n: c.n, c: c.c, x: c.x, t: c.t })) });
     renderPeople();
     if (!reservedName(wantName)) { const msg = np.name + ' joined (' + np.dev + ')'; sys(msg); Net.toAll({ t: 'sys', text: msg }, id); }
     // a name that belongs to someone has to be proven with that device's key
@@ -1045,6 +1045,7 @@
       Promise.all([adminSign(store.get('pass', ''), m.nonce), adminSign(store.get('pass', ''), 'admin:' + m.id)]).then(([sig, proof]) => { if (sig && G) Net.toKeeper({ t: 'admin', sig, proof }); });
       $('roomLabel').innerHTML = '<i class="live"></i>Online';
       if (G.welcomeWait) G.welcomeWait(true);
+      if (Array.isArray(m.chat)) { if (!G.entered) G.chatHist = tidyChat(G.chatHist.concat(m.chat.slice(-CHAT_MAX))), saveChat(); else mergeChat(m.chat); }
       if (!G.entered) { enterGame(); sys('Welcome to Nautic Online! ' + (m.roster.length - 1) + ' other ' + (m.roster.length === 2 ? 'player is' : 'players are') + ' here.'); }
       else showToast('Back online!', 1500);
       G.reconnecting = false; renderPeople(); renderBag();
@@ -1411,8 +1412,39 @@
   }
 
   // ---------- chat & emotes ----------
+  // ---------- saved chat ----------
+  // The last 60 messages of each world are kept on every player's phone (no server needed). Whoever runs the
+  // world sends them to people who join, so the chat stays even when everyone leaves and comes back.
+  const CHAT_MAX = 60, CHAT_DAYS = 7;
+  const chatKey = () => 'chat.' + saveKey;
+  const okMsg = c => c && typeof c === 'object' && typeof c.x === 'string' && typeof c.n === 'string' && isFinite(c.t);
+  const cleanMsg = c => ({ n: cleanName(c.n) || 'Player', c: COLORS.includes(c.c) ? c.c : '#e8eef7', x: cleanText(c.x), t: Math.min(+c.t, Date.now()) });
+  function tidyChat(list) {
+    const old = Date.now() - CHAT_DAYS * 864e5, out = [];
+    // the same message saved by two phones has slightly different times, so it only counts once
+    for (const c of list.filter(okMsg).map(cleanMsg).sort((a, b) => a.t - b.t))
+      if (c.x && c.t > old && !out.some(o => o.n === c.n && o.x === c.x && Math.abs(o.t - c.t) < 60000)) out.push(c);
+    return out.slice(-CHAT_MAX);
+  }
+  const loadChat = () => tidyChat(store.json(chatKey(), []) || []);
+  const saveChat = () => { if (G && !G.test) store.set(chatKey(), JSON.stringify(G.chatHist)); };
+  function showOldChat() { // the saved messages go at the top of the chat, before anything new
+    const log = $('chatLog'); log.querySelectorAll('.old').forEach(e => e.remove());
+    const first = log.firstChild, frag = document.createDocumentFragment();
+    for (const c of G.chatHist) {
+      if (c.live) continue;
+      const row = document.createElement('div'); row.className = 'm old';
+      const b = document.createElement('b'); b.style.color = c.c; b.textContent = c.n + ':';
+      const when = document.createElement('i'); when.textContent = new Date(c.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' ';
+      row.append(when, b, document.createTextNode(c.x)); frag.appendChild(row);
+    }
+    log.insertBefore(frag, first); log.scrollTop = log.scrollHeight;
+  }
+  function mergeChat(list) { if (!G || !Array.isArray(list)) return; const live = G.chatHist.filter(c => c.live); G.chatHist = tidyChat(G.chatHist.concat(list.slice(-CHAT_MAX))); for (const c of G.chatHist) if (live.some(l => l.n === c.n && l.x === c.x && Math.abs(l.t - c.t) < 60000)) c.live = 1; saveChat(); showOldChat(); }
+
   function say(p, text) {
     p.say = text; p.sayAt = performance.now();
+    if (G && G.chatHist) { G.chatHist.push({ n: p.name, c: COLORS.includes(p.color) ? p.color : '#e8eef7', x: text, t: Date.now(), live: 1 }); if (G.chatHist.length > CHAT_MAX) G.chatHist.shift(); saveChat(); }
     if (G && G.game.mods) G.game.mods.fire('chat', { text, player: p.id === 'me' ? G.myId : p.id });
     const row = document.createElement('div'); row.className = 'm';
     const b = document.createElement('b'); b.style.color = p.admin ? '#ffd27a' : p.color; b.innerHTML = p.admin ? icon('star', 13) + ' ' : ''; b.appendChild(document.createTextNode(p.name + ':'));

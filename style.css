@@ -154,6 +154,8 @@ body.small #sideBtns{top:calc(146px + var(--st))}
 #chatLog{max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;font-size:14px;background:var(--panel);border-radius:12px;padding:6px 8px;user-select:text;-webkit-user-select:text;touch-action:pan-y}
 #chatLog:empty{display:none}
 #chatLog .m b{margin-right:4px}
+#chatLog .old{opacity:.75}
+#chatLog .old i{font-style:normal;opacity:.6;font-size:12px}
 #chatLog .sys{opacity:.65;font-style:italic}
 #chatLog .ann{color:var(--warm);font-weight:700}
 #chatForm{display:flex;gap:6px}
