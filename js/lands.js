@@ -275,6 +275,8 @@ function buildLand(gl, st, T, I, idx) {
     dmb.quad([fp[0], fp[1] + 13.4, fp[2]], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0], fp[1] + 9.6, fp[2]], C('#ff4a4a'));
     dmb.quad([fp[0], fp[1] + 9.6, fp[2]], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0], fp[1] + 13.4, fp[2]], C('#d83a3a'));
     s.signs.push({ p: [fp[0], fp[1] + 15, fp[2]], t: 'Top of ' + I.name });
+    // every top has its own thing on it
+    const sq = sideOff(top, -24); sq[1] = gAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
     s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: sideOff([pb[0], pb[1] + 2, pb[2]], 5) });
     s.signs.push({ p: [mid[0], deckY + 12, mid[2]], t: I.placeName });
@@ -282,17 +284,53 @@ function buildLand(gl, st, T, I, idx) {
       const fy = gAt(cx, cz);
       dmb.cyl(cx, fy + 1.2, cz, rc * 0.85, rc * 0.85, 0.3, 32, glowC(C('#ff6a1a')));
       for (let k = 0; k < 24; k++) { const a = R(k, 70) * 6.28, d = R(k, 71) * rc * 0.75; dmb.ico(cx + Math.cos(a) * d, fy + 1.6, cz + Math.sin(a) * d, 1.5 + R(k, 72) * 3, 0, () => C('#2a1a14')); }
-      for (let k = 0; k < 26; k++) { const a = R(k, 73) * 6.28, d = R(k, 74) * rc * 0.6; dmb.sph([cx + Math.cos(a) * d, fy + 70 + k * 12, cz + Math.sin(a) * d], 16 + k * 1.6, 7, [0.25, 0.22, 0.22, 0.3], 0); }
+      (s.plumes = s.plumes || []).push({ p: [cx, fy + 20, cz], r0: rc * 0.25, r1: rc * 0.9, h: I.H * 1.3, n: 40, b: 0.28, sp: 16, wind: 0.5 }); // smoke that really rises and drifts (game.js)
       s.triggers.push({ kill: true, p: [cx, fy, cz], r: rc * 0.8, h: 4, back: [top[0], top[1] + 1, top[2]], msg: 'Too hot! The lava threw you back onto the rim' });
       s.lights.push({ p: [cx, fy + 12, cz], r: 140, c: [1, 0.45, 0.15] });
     }
     if (I.kind === 'cloudspire') {
       // a ring of clouds around the spire, above the cool place and below the top
       const cyy = I.H * 0.72;
-      for (let k = 0; k < 90; k++) { const a = k / 90 * 6.2832 + R(k, 80) * 0.1, d = I.LR * 0.5 + 30 + R(k, 81) * 160; dmb.sph([cx + Math.cos(a) * d, cyy + (R(k, 82) - 0.5) * 24, cz + Math.sin(a) * d], [30 + R(k, 83) * 25, 10 + R(k, 84) * 8, 30 + R(k, 85) * 25], 7, [1, 1, 1, 0.42], 0); }
+      // a ring of real clouds (drawn with the sky's clouds) that slowly turns round the spire
+      const P = []; for (let k = 0; k < 70; k++) { const a = k / 70 * 6.2832 + R(k, 80) * 0.08, d = I.LR * 0.55 + 40 + R(k, 81) * 170, hh = R(k, 82); P.push(Math.cos(a) * d, hh * 40, Math.sin(a) * d, 38 + R(k, 83) * 30 - hh * 10, 0.45 + hh * 0.6, 1); }
+      s.ring = { kind: 'cumulus', x: cx, y: cyy, z: cz, s: 1, rot: 0, ph: 0, puffs: new Float32Array(P) };
     }
   }
   s.mesh = mb.build(gl); s.deco = dmb.build(gl); st.grid.add(mb.tris, s); return s;
+}
+// the different things that stand on the tops of the landmarks
+const SUMMIT_KINDS = ['beacon', 'crystal', 'henge', 'turbine', 'dish', 'tree', 'ruin', 'statue'];
+function summitThing(mb, dmb, s, kind, p, R, C) {
+  const [x, y, z] = p, L = (px, py, pz, r, c) => s.lights.push({ p: [px, py, pz], r, c });
+  if (kind === 'beacon') { // a stone tower with a big fire burning on top
+    for (let k = 0; k < 5; k++) mb.cyl(x, y - 1 + k * 3.2, z, 4.2 - k * 0.35, 4 - k * 0.35, 3.2, 10, shadeC(C('#8e8a80'), 0.85 + (k % 2) * 0.12));
+    mb.cyl(x, y + 15, z, 3.6, 3.6, 1, 12, C('#5a5650')); dmb.cone(x, y + 16, z, 2.6, 6, 8, glowC(C('#ff8a2a'))); dmb.cone(x, y + 16, z, 1.6, 8.5, 7, glowC(C('#ffd23a'))); L(x, y + 19, z, 60, [1, 0.6, 0.25]);
+    (s.plumes = s.plumes || []).push({ p: [x, y + 22, z], r0: 1.5, r1: 7, h: 60, n: 16, b: 0.35, sp: 5, wind: 0.6, a: 0.5 });
+  } else if (kind === 'crystal') { // a cluster of huge glowing crystals
+    for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, d = k ? 4 + R(k, 300) * 3 : 0, h = k ? 7 + R(k, 301) * 7 : 18, tilt = k ? 0.35 : 0; dmb.push([x + Math.cos(a) * d, y - 1, z + Math.sin(a) * d], M4.mul3(M4.rotY(a), M4.rotZ(-tilt))); mb.push([x + Math.cos(a) * d, y - 1, z + Math.sin(a) * d], M4.mul3(M4.rotY(a), M4.rotZ(-tilt)));
+      mb.cyl(0, 0, 0, k ? 1.3 : 2.6, k ? 1.1 : 2.2, h, 6, [0.55, 0.85, 1, 0.75]); mb.cone(0, h, 0, k ? 1.1 : 2.2, k ? 2.5 : 5, 6, [0.75, 0.95, 1, 0.8]); mb.pop(); dmb.pop(); }
+    L(x, y + 8, z, 50, [0.5, 0.8, 1]);
+  } else if (kind === 'henge') { // a ring of standing stones with lintels
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832, px = x + Math.cos(a) * 11, pz = z + Math.sin(a) * 11; mb.push([px, y - 1, pz], M4.rotY(-a)); mb.box(-1, 0, -1.8, 1, 7.5 + R(k, 310) * 1.5, 1.8, shadeC(C('#9a968a'), 0.85 + R(k, 311) * 0.2)); mb.pop(); if (k % 2 === 0) { const b = a + 0.63, qx = x + Math.cos(a + 0.31) * 11.2, qz = z + Math.sin(a + 0.31) * 11.2; mb.push([qx, y + 7.5, qz], M4.rotY(-(a + 0.31))); mb.box(-0.9, 0, -4, 0.9, 1.4, 4, C('#8a867a')); mb.pop(); } }
+    mb.cyl(x, y - 0.5, z, 2.4, 2.6, 1.6, 10, C('#7a766a')); dmb.sph([x, y + 2.2, z], 0.8, 8, glowC(C('#bfa8ff')), 0); L(x, y + 3, z, 25, [0.75, 0.65, 1]);
+  } else if (kind === 'turbine') { // a tall wind turbine
+    mb.cyl(x, y - 1, z, 1.6, 0.9, 34, 10, C('#eef0f2')); mb.box(x - 1.4, y + 32, z - 1.4, x + 3.6, y + 34.5, z + 1.4, C('#dfe2e6'));
+    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.2832 + 0.4; dmb.push([x - 1.6, y + 33.2, z], M4.rotX(a)); dmb.box(-0.15, 0, -0.9, 0.15, 17, 0.6, C('#f4f6f8')); dmb.pop(); }
+    dmb.sph([x - 1.7, y + 33.2, z], 1.1, 8, C('#d0d4d8'), 0.2); dmb.sph([x + 3.7, y + 33.2, z], 0.35, 6, glowC(C('#ff3a3a')), 0);
+  } else if (kind === 'dish') { // a big radio dish pointing at the sky
+    mb.box(x - 4, y - 1, z - 4, x + 4, y + 3, z + 4, C('#c8ccd2')); mb.cyl(x, y + 3, z, 1.2, 1.2, 6, 8, C('#9aa0a8'));
+    const prof = []; for (let k = 0; k <= 6; k++) { const r = k / 6 * 11; prof.push([r + 0.1, y + 9 + r * r * 0.05]); } ringSurf(dmb, x, z, prof, 28, () => C('#e8ecf0'));
+    for (const a of [0, 2.1, 4.2]) dmb.cyl(x + Math.cos(a) * 6, y + 10, z + Math.sin(a) * 6, 0.12, 0.12, 8, 4, C('#7a808a')); dmb.sph([x, y + 17, z], 0.9, 8, glowC(C('#ff5a5a')), 0);
+  } else if (kind === 'tree') { // one huge old tree, bent by the wind
+    mb.cyl(x, y - 1, z, 2.6, 1.6, 16, 9, C('#5a4030')); for (const [a, l] of [[0.5, 9], [2.6, 8], [4.4, 10]]) { mb.push([x, y + 12, z], M4.mul3(M4.rotY(a), M4.rotZ(-0.9))); mb.cyl(0, 0, 0, 1.1, 0.5, l, 6, C('#5a4030')); mb.pop(); }
+    for (let k = 0; k < 9; k++) dmb.ico(x + (R(k, 320) - 0.5) * 18, y + 18 + R(k, 321) * 6, z + (R(k, 322) - 0.5) * 18, 5 + R(k, 323) * 3, 1, () => shadeC(C('#4a8a3a'), 0.85 + R(k, 324) * 0.3));
+  } else if (kind === 'ruin') { // the broken arches of an old temple
+    for (let k = 0; k < 4; k++) { const zz = z - 9 + k * 6, h = [9, 6, 9, 4][k]; mb.box(x - 7, y - 1, zz - 1, x - 5, y + h, zz + 1, C('#b0a690')); mb.box(x + 5, y - 1, zz - 1, x + 7, y + (k === 1 ? 3 : h), zz + 1, C('#b0a690')); if (h > 8) mb.box(x - 7, y + h, zz - 1.2, x + 7, y + h + 1.6, zz + 1.2, C('#a49a84')); }
+    mb.box(x - 7, y - 1.2, z - 11, x + 7, y - 0.4, z + 11, C('#9a907a')); for (let k = 0; k < 6; k++) mb.box(x - 3 + R(k, 330) * 6, y - 0.4, z - 8 + R(k, 331) * 16, x - 1.6 + R(k, 330) * 6, y + 0.8, z - 6.6 + R(k, 331) * 16, C('#b0a690'));
+  } else if (kind === 'statue') { // a giant stone statue of a ball on a plinth
+    mb.box(x - 5, y - 1, z - 5, x + 5, y + 4, z + 5, C('#a8a49a')); mb.box(x - 6, y + 4, z - 6, x + 6, y + 5, z + 6, C('#9a968c'));
+    dmb.sph([x, y + 11, z], 6, 16, C('#c8c4ba'), 0.25); mb.cyl(x, y + 5, z, 3, 3, 6, 10, C('#c8c4ba')); dmb.sph([x - 2, y + 13, z + 5], 0.9, 8, C('#2a2a2a'), 0); dmb.sph([x + 2, y + 13, z + 5], 0.9, 8, C('#2a2a2a'), 0);
+  }
 }
 // the theme's colours for grass and rock
 function theme0(T) { const C = REGION_THEMES[T.theme], B = C ? BIOMES[C.kinds[Object.keys(C.kinds)[0]].b] || {} : { ground: '#6cbf55', rock: '#8c8a90' }; return { g: B.ground || '#6a9a4a', rock: B.rock || '#7a7670' }; }
@@ -399,7 +437,7 @@ function buildPlace(mb, dmb, kind, L, W, s, R, onCliff) {
   } else if (kind === 'hotspring') {
     for (let k = 0; k < 22; k++) { const a = k / 22 * 6.28; mb.ico(cxp + Math.cos(a) * 6.2, 0.35, Math.sin(a) * 6.2, 0.7 + R(k, 92) * 0.4, 0, () => shadeC(C('#8a8478'), 0.85 + R(k, 93) * 0.2)); }
     dmb.cyl(cxp, 0.15, 0, 5.8, 5.8, 0.2, 24, [0.45, 0.85, 0.95, 0.85]);
-    for (let k = 0; k < 14; k++) dmb.sph([cxp + (R(k, 94) - 0.5) * 8, 1.5 + k * 0.5, (R(k, 95) - 0.5) * 8], 1 + R(k, 96), 6, [1, 1, 1, 0.18], 0);
+    (s.plumes = s.plumes || []).push({ p: mb.tf([cxp, 0.6, 0]), r0: 1.5, r1: 6, h: 22, n: 14, b: 1, sp: 2.5, wind: 0.3, a: 0.35 }); // rising steam
     for (const [z, c] of [[-W / 2 + 2, '#ff8a8a'], [-W / 2 + 4, '#8ad0ff']]) dmb.box(3, 0.02, z, 6, 0.06, z + 1.2, C(c), false, true);
     lamp(2, W / 2 - 2, 2.4, '#ffe0a0'); light(cxp, 3, 0, 18, [0.7, 0.9, 1]);
   } else if (kind === 'cafe') {
