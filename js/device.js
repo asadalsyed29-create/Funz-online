@@ -39,6 +39,6 @@ window.NAUTIC_BETA = (() => { try { const a = JSON.parse(localStorage.getItem('u
 // 'Good content here!' (ships, space, the Rip, stations): saved but not released yet, not even on the beta. Turn on with localStorage nautic.gc = 1.
 window.NAUTIC_GC = (() => { try { return !!window.NAUTIC_BETA && localStorage.getItem('nautic.gc') === '1'; } catch (e) { return false; } })();
 // The reworked look (new GUI, icons and models): owner beta only until it's released.
-window.NAUTIC_NX = !!window.NAUTIC_BETA;
+window.NAUTIC_NX = true; // the GUI and model rework is on for every player
 if (window.NAUTIC_NX) document.documentElement.classList.add('nx');
 if (window.NAUTIC_NX && document.fonts) { try { document.fonts.load('600 13px Fredoka'); } catch (e) {} }
