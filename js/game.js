@@ -693,7 +693,7 @@ class Game {
     }
     this.stat('items');
     // creatures (each one is a little animated rig)
-    G.mat(1, 0.35, 0.45);
+    if (window.NAUTIC_NX) { G.mat(2, 0.5, 0.22); if (G.flat) G.flat(0); } else G.mat(1, 0.35, 0.45);
     for (const cr of this.creatures) {
       if (cr.vis === false || !vis(cr.p[0], cr.p[2], 90, 3)) continue;
       const C = CREATURES[cr.type]; if (!C) continue; const hopH = C.hop ? Math.abs(Math.sin(cr.hop)) : 0;
@@ -701,6 +701,7 @@ class Game {
       drawRig(G, this.creatureFor(cr.type), M4.model(cr.p, M4.rotY(-cr.yaw), C.size || 1), st, vis(cr.p[0], cr.p[2], 26));
     }
     if (!this.under && o.dark < 0.5) for (const b of this.birds) { const t = this.wt || 0, a = t * 0.25 + b.f * 2.1 + b.k * 0.18, R = 40 + b.f * 15; const p = [this.birdCenter[0] + Math.cos(a + b.f) * R + b.k * 1.5, 45 + b.f * 8 + Math.sin(t + b.k) * 2, this.birdCenter[1] + Math.sin(a + b.f) * R]; drawRig(G, this.creatureFor('bird'), M4.model(p, M4.mul3(M4.rotY(-a - Math.PI / 2), M4.rotX(Math.sin(t * 0.8 + b.k) * 0.15)), 1.6), { t, walk: 0, mv: 0, blink: 1, hop: 0, seed: b.k * 1.7, flap: Math.sin(t * 0.5 + b.k) > 0.3 ? 3 : 12 }, false); }
+    if (window.NAUTIC_NX && G.flat) G.flat(1);
     if (o.chase) o.chase.draw(G, t, me);
     if (this.park && vis(PARK.x, PARK.z, far + 80)) this.park.draw(G, t, me);
     if (this.sky && !this.under) this.sky.draw(G, t, me);

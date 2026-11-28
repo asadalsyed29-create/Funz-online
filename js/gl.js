@@ -109,13 +109,16 @@ void main(){
   if(uFlat>0.5&&abs(vC.a-0.998)>0.0008){vec3 fn=normalize(cross(dFdx(vR),dFdy(vR)));if(dot(fn,vR)>0.0)fn=-fn;n=fn;} // clean low-poly: every face lit flat
 #endif
   float d=max(dot(n,uSun),0.0);
-  if(uToon>0.5)d=smoothstep(0.02,0.12,d)*0.55+smoothstep(0.48,0.6,d)*0.45;
+  float fw=dot(n,uSun);
+  if(uToon>1.5)d=pow(clamp(fw*0.62+0.38,0.0,1.0),1.6); // soft fur light: wraps round the body
+  else if(uToon>0.5)d=smoothstep(0.02,0.12,d)*0.55+smoothstep(0.48,0.6,d)*0.45;
   vec3 light=mix(uGround,uSky,n.y*0.5+0.5)+uSunC*d;
+  if(uToon>1.5){light*=0.82+0.18*smoothstep(-0.6,0.5,n.y);light+=uSunC*vec3(0.16,0.07,0.03)*(1.0-abs(fw))*step(-0.35,fw);} // darker belly, warm glow where light meets shade
   for(int i=0;i<8;i++){float r=uL[i].w;if(r<=0.0)break;vec3 dv=uL[i].xyz-vR;{float k=max(0.0,1.0-length(dv)/r);light+=uLC[i]*k*k*(0.35+0.65*max(dot(n,normalize(dv)),0.0));}}
   vec3 c=vC.rgb*uTint;vec3 vd=normalize(-vR);
   if(uTex>0.5)c=detail(c,n,length(vR));
   float sp=pow(max(dot(reflect(-uSun,n),vd),0.0),24.0)*uSpec*length(uSunC);
-  float rim=pow(1.0-max(dot(n,vd),0.0),3.0)*uRim;
+  float rim=pow(1.0-max(dot(n,vd),0.0),3.0)*uRim;if(uToon>1.5)rim*=0.45+0.9*max(fw,0.0); // soft fur sheen on the lit side
   float glow=(vC.a<0.99&&vC.a>0.5)?1.0:uGlow;
   c=c*mix(light,vec3(1.15),glow)+sp+rim*(uSky+uSunC*0.4);
   gl_FragColor=vec4(mix(c,uFog,f),(vC.a<0.5?vC.a*2.0:1.0)*uAlpha);}`;

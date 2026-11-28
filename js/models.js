@@ -518,7 +518,7 @@ function creatureRig(gl, type) {
   const hoof = col => (mb, e, r) => { mb.cyl(e[0], e[1] - r * 0.9, e[2], r * 1.05, r * 0.95, r * 1.2, 10, col); mb.box(e[0] + r * 0.4, e[1] - r * 0.95, e[2] - r * 0.08, e[0] + r * 1.1, e[1] + r * 0.2, e[2] + r * 0.08, shadeC(col, 0.6), false, true); };
   const paw = col => (mb, e, r) => { mb.sph([e[0] + r * 0.5, e[1] - r * 0.4, e[2]], [r * 1.6, r * 0.75, r * 1.35], 10, col, 0); for (const z of [-0.6, 0, 0.6]) mb.sph([e[0] + r * 1.75, e[1] - r * 0.55, e[2] + z * r], r * 0.42, 6, shadeC(col, 0.92), 0); };
   const webbed = col => (mb, e, r) => { for (const a of [-0.55, 0, 0.55]) { mb.caps([e[0], e[1] - r * 0.3, e[2]], [e[0] + Math.cos(a) * r * 3, e[1] - r * 0.5, e[2] + Math.sin(a) * r * 3], r * 0.5, r * 0.4, 6, col); mb.sph([e[0] + Math.cos(a) * r * 3.1, e[1] - r * 0.5, e[2] + Math.sin(a) * r * 3.1], r * 0.55, 6, col, 0); } mb.tri2([e[0], e[1] - r * 0.45, e[2]], [e[0] + Math.cos(-0.55) * r * 3, e[1] - r * 0.5, e[2] + Math.sin(-0.55) * r * 3], [e[0] + r * 3, e[1] - r * 0.5, e[2]], col); mb.tri2([e[0], e[1] - r * 0.45, e[2]], [e[0] + r * 3, e[1] - r * 0.5, e[2]], [e[0] + Math.cos(0.55) * r * 3, e[1] - r * 0.5, e[2] + Math.sin(0.55) * r * 3], col); };
-  const whiskers = (mb, x, y, len, col = '#f8f4ee') => { for (const k of [-1, 1]) for (const a of [-0.25, 0, 0.25]) mb.caps([x, y, 0.04 * k], [x - 0.02, y + a * len * 0.5, (0.04 + len) * k], 0.004, 0.003, 4, C(col)); };
+  const whiskers = (mb, x, y, len, col = '#f8f4ee') => { if (window.NAUTIC_NX) return; for (const k of [-1, 1]) for (const a of [-0.25, 0, 0.25]) mb.caps([x, y, 0.04 * k], [x - 0.02, y + a * len * 0.5, (0.04 + len) * k], 0.004, 0.003, 4, C(col)); };
   const tube2 = (mb, pts, r, seg, colFn) => { for (let k = 0; k < pts.length - 1; k++) mb.caps(pts[k], pts[k + 1], r(k / (pts.length - 1)), r((k + 1) / (pts.length - 1)), seg, colFn(k)); };
   switch (type) {
     case 'hopper': { // a fluffy bunny
@@ -722,8 +722,82 @@ function creatureRig(gl, type) {
         add('still', up, [0, 0.03, 0.1 * k], mb => { mb.caps([0, 0, 0], [(q - 1) * 0.03, -0.13, 0.06 * k], 0.012, 0.006, 5, dk); }); }
     }
   }
+  if (window.NAUTIC_NX && CRE_NX[type]) CRE_NX[type]({ add, C, tube2, part: n => parts.findIndex(q => q.anim === n) });
   return { parts };
 }
+// The rework: each creature gets its own extra hand-placed details (markings, tufts, scales, claws...).
+// Nothing here is shared between creatures: every one is placed by hand for that animal.
+const CRE_NX = {
+  hopper({ add, C, part }) { const head = part('head'), tan = C('#d9b48c'), pad = C('#f2a4b4'), fl = C('#fffdf8');
+    add('nx', 0, [0, 0, 0], mb => { mb.sph([-0.12, 0.17, 0], [0.16, 0.06, 0.13], 12, (x, y, z) => shadeC(tan, 1 + Math.sin(x * 40) * Math.sin(z * 37) * 0.06), 0); // a caramel saddle patch
+      for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 1.6; mb.sph([0.235 + Math.cos(a) * 0.02, -0.02 + Math.sin(k * 1.7) * 0.02, Math.sin(a) * 0.1], [0.04, 0.035, 0.03], 7, fl, 0); } // fluffy chest ruff
+      for (const k of [-1, 1]) for (const z of [-0.022, 0, 0.022]) mb.sph([0.06, -0.255, 0.15 * k + z], [0.016, 0.006, 0.012], 5, pad, 0); });
+    add('nx', head, [0, 0, 0], mb => { mb.sph([0.03, 0.11, 0.06], [0.07, 0.05, 0.05], 10, tan, 0); // a patch round one ear
+      for (const k of [-1, 1]) for (const a of [-0.4, 0, 0.4]) mb.sph([0.07 + a * 0.02, -0.05 + a * 0.03, 0.135 * k], [0.03, 0.022, 0.02], 6, fl, 0); // soft cheek fluff
+      for (const k of [-1, 1]) for (const a of [-0.22, 0, 0.2]) mb.caps([0.205, -0.03, 0.03 * k], [0.19, -0.03 + a * 0.08, 0.2 * k], 0.0028, 0.0016, 4, C('#e9e1d6')); // thin pale whiskers
+      for (const a of [-0.5, 0, 0.5]) mb.caps([0.02, 0.15, 0], [0.04 + a * 0.04, 0.21, a * 0.03], 0.018, 0.004, 5, C('#f8efe4')); }); },
+  deer({ add, C, part }) { const head = part('head'), dk = C('#6e4426'), wt = C('#fbf3e4'), blk = C('#1e1612');
+    add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 9; k++) { const x = 0.28 - k * 0.075; mb.sph([x, 0.19 - Math.abs(x) * 0.12, 0], [0.06, 0.018, 0.03], 8, dk, 0); } // dark stripe down the spine
+      for (const k of [-1, 1]) mb.sph([-0.33, 0.06, 0.07 * k], [0.06, 0.1, 0.035], 10, wt, 0); }); // white rump patches
+    add('nx', head, [0, 0, 0], mb => { mb.sph([0.1, 0.22, 0], [0.065, 0.05, 0.08], 10, wt, 0); // white throat patch
+      mb.sph([0.4, 0.315, 0], [0.04, 0.012, 0.05], 8, blk, 0); // dark top of the nose
+      for (const k of [-1, 1]) mb.caps([0.28, 0.37, 0.085 * k], [0.36, 0.31, 0.06 * k], 0.006, 0.004, 5, blk); // little tear lines
+      for (const k of [-1, 1]) mb.sph([0.32, 0.24, 0.04 * k], [0.02, 0.012, 0.012], 5, wt, 0); }); },
+  fox({ add, C, part }) { const head = part('head'), w = C('#fff6ea'), blk = C('#241a16'), rust = C('#c95a1c');
+    add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 9; k++) { const a = (k / 8 - 0.5) * 1.8; mb.sph([0.25 + Math.cos(a) * 0.02, -0.06 - Math.cos(a) * 0.035 + (k % 2) * 0.015, Math.sin(a) * 0.085], [0.045, 0.04, 0.03], 7, k % 2 ? w : shadeC(w, 0.95), 0); } // a soft white chest ruff
+      mb.sph([-0.08, 0.15, 0], [0.18, 0.04, 0.07], 10, rust, 0); }); // a darker red back
+    add('nx', head, [0, 0, 0], mb => { for (const k of [-1, 1]) { mb.caps([0.2, 0.08, 0.06 * k], [0.27, 0.035, 0.022 * k], 0.006, 0.004, 5, blk); // dark lines from the eyes to the nose
+        for (const a of [-0.35, 0.1]) mb.caps([0.0, 0.0, 0.15 * k], [-0.05, -0.04 + a * 0.06, 0.19 * k], 0.024, 0.008, 5, w);
+        for (const a of [-0.2, 0.05, 0.25]) mb.caps([0.26, 0.0, 0.025 * k], [0.24, a * 0.08, 0.17 * k], 0.0026, 0.0015, 4, C('#3a2c26')); } }); }, // cheek fluff and thin dark whiskers
+  goat({ add, C, part }) { const head = part('head'), mane = C('#c9bfae'), pk = C('#d9a69a'), hoofR = C('#5a524a');
+    add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 10; k++) { const x = 0.26 - k * 0.06; mb.sph([x, 0.17 + Math.sin(k * 2.3) * 0.01, Math.sin(k * 1.9) * 0.02], [0.05, 0.035, 0.07], 8, k % 2 ? mane : shadeC(mane, 1.06), 0); } }); // a soft shaggy ridge along the back
+    add('nx', head, [0, 0, 0], mb => { for (const k of [-1, 1]) mb.sph([0.345, 0.205, 0.022 * k], [0.008, 0.012, 0.008], 5, C('#5a3a34'), 0); // nostrils
+      mb.sph([0.33, 0.165, 0], [0.03, 0.012, 0.035], 8, pk, 0); // a pink lip
+      for (const k of [-1, 1]) for (let q = 0; q < 4; q++) mb.tor([0.06 - q * 0.05, 0.44 - q * 0.012 + (q > 2 ? -0.08 : 0), (0.08 + q * 0.012) * k], 0.032 - q * 0.004, 0.006, 10, 4, hoofR); }); }, // ridges on the horns
+  crab({ add, C }) { const bn = C('#efe6d4'), tip = C('#3a1a14');
+    add('nx', 0, [0, 0, 0], mb => { for (const [x, z, r] of [[-0.06, 0.08, 0.03], [-0.1, 0.05, 0.022], [-0.03, -0.12, 0.026], [0.04, -0.07, 0.018], [-0.12, -0.06, 0.02]]) { mb.cone(x, 0.11, z, r, r * 1.1, 7, bn); mb.sph([x, 0.11 + r * 1.1, z], r * 0.4, 5, C('#8a7a68'), 0); } // barnacles
+      for (let k = 0; k < 14; k++) { const a = (k / 13 - 0.5) * 2.6; mb.cone(Math.cos(a) * 0.2, -0.01, Math.sin(a) * 0.28, 0.015, 0.03, 4, C('#c8402e')); } }); }, // a saw edge round the shell
+  turtle({ add, C, part }) { const head = part('peek'), ring = C('#2f5a32'), claw = C('#e8e0c8');
+    add('nx', 0, [0, 0, 0], mb => { for (const p of [[0.15, 0.17, 0], [-0.02, 0.2, 0], [-0.19, 0.16, 0], [0.12, 0.13, 0.15], [0.12, 0.13, -0.15], [-0.08, 0.15, 0.16], [-0.08, 0.15, -0.16]]) { mb.push([p[0], p[1] + 0.035, p[2]], null); mb.tor([0, 0, 0], 0.05, 0.006, 14, 4, ring); mb.tor([0, -0.006, 0], 0.07, 0.005, 16, 4, ring); mb.pop(); } // growth rings on every plate
+      for (const [x, z] of [[0.32, 0.36], [0.32, -0.36]]) for (const q of [-1, 0, 1]) mb.cone(x + 0.06, -0.11, z + q * 0.03, 0.008, 0.03, 4, claw); }); // little claws
+    add('nx', head, [0, 0, 0], mb => { for (const k of [-1, 1]) mb.sph([0.215, 0.045, 0.015 * k], 0.006, 4, C('#2a3a1e'), 0); for (let k = 0; k < 6; k++) mb.sph([0.04 + k * 0.025, 0.12, Math.sin(k * 2.1) * 0.05], [0.018, 0.006, 0.016], 5, C('#7aa868'), 0); }); }, // nostrils and head scales
+  lizard({ add, C, part }) { const head = part('head'), sc = C('#f2c060'), dk = C('#7a3a18');
+    add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 16; k++) { const x = 0.2 - k * 0.027, side = k % 2 ? 1 : -1; mb.sph([x, 0.035, 0.07 * side], [0.012, 0.008, 0.012], 5, sc, 0); } // bead scales down the sides
+      for (let k = 0; k < 5; k++) mb.sph([0.12 - k * 0.07, 0.072, 0], [0.02, 0.006, 0.03], 6, dk, 0); }); // dark saddle spots
+    add('nx', head, [0, 0, 0], mb => { for (const k of [-1, 1]) { mb.sph([0.19, 0.0, 0.015 * k], 0.005, 4, dk, 0); mb.caps([0.13, -0.01, 0.06 * k], [0.18, -0.015, 0.03 * k], 0.004, 0.003, 4, dk); } // nostrils, mouth line
+      mb.lathe([[0, 0], [0.04, 0.0], [0.035, 0.03], [0, 0.035]], 8, () => C('#ff8a3a'), 0); }); }, // a little throat fan
+  penguin({ add, C }) { const yel = C('#ffd23a'), red = C('#e8343a'), dk = C('#2c3142');
+    add('nx', 0, [0, 0, 0], mb => { for (const k of [-1, 1]) for (let q = 0; q < 4; q++) mb.caps([0.25, 0.64, 0.085 * k], [0.16 - q * 0.03, 0.655 + q * 0.008, (0.16 + q * 0.018) * k], 0.011, 0.003, 4, yel); // swept-back yellow eyebrows
+      for (let q = 0; q < 4; q++) mb.caps([-0.3, 0.22, 0.14 + (q - 1.5) * 0.02], [-0.31, 0.17, 0.14 + (q - 1.5) * 0.025], 0.007, 0.004, 4, C('#ffffff')); // fringe on the scarf end
+      mb.caps([-0.3, 0.215, 0.14], [-0.3, 0.215, 0.141], 0.04, 0.04, 6, red);
+      for (let k = 0; k < 8; k++) mb.sph([0.26 + Math.sin(k) * 0.01, 0.3 + k * 0.03, Math.sin(k * 2.3) * 0.08], 0.008, 4, C('#e8ecf2'), 0); // soft belly speckles
+      mb.sph([-0.28, 0.12, 0], [0.04, 0.05, 0.06], 8, dk, 0); }); }, // a little tail
+  slime({ add, C }) { add('nx', 0, [0, 0, 0], mb => { for (const [a, r] of [[0.4, 0.2], [2.2, 0.24], [4.1, 0.16]]) { const x = Math.cos(a) * r, z = Math.sin(a) * r, y = 0.28 + Math.sqrt(Math.max(0, 1 - (r / 0.36) ** 2)) * 0.29; mb.sph([x, y, z], [0.035, 0.006, 0.03], 7, C('#3f9a2e'), 0); } // duckweed floating on top
+      mb.sph([0.12, 0.5, -0.12], [0.06, 0.03, 0.04], 8, C('#f4fff0', 0.7), 0); // a wet shine
+      for (let k = 0; k < 4; k++) mb.sph([Math.sin(k * 2.5) * 0.08, 0.2 + k * 0.05, Math.cos(k * 2.5) * 0.08], 0.012, 5, glowC(C('#f0ffb0')), 0); }); }, // sparks in the core
+  frog({ add, C }) { const dk = C('#2f7a2a'), tymp = C('#8a6a3a'), pad = C('#9ad46a');
+    add('nx', 0, [0, 0, 0], mb => { for (const k of [-1, 1]) { for (let q = 0; q < 7; q++) mb.sph([0.12 - q * 0.05, 0.17 - q * 0.012, 0.1 * k], [0.03, 0.01, 0.014], 6, C('#c8d860'), 0); // ridges down the back
+        mb.sph([0.07, 0.12, 0.2 * k], [0.035, 0.035, 0.01], 8, tymp, 0); mb.tor([0.07, 0.12, 0.2 * k], 0.032, 0.005, 10, 4, dk); } // ear drums behind the eyes
+      for (const k of [-1, 1]) for (const q of [-1, 0, 1]) mb.sph([0.235 + q * 0.012, -0.175, 0.15 * k + q * 0.03], 0.011, 5, pad, 0); }); }, // sticky toe pads
+  moth({ add, C }) { add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; mb.sph([0.07, Math.cos(a) * 0.045, Math.sin(a) * 0.045], 0.016, 5, C('#f6f0ff'), 0); } // a fluffy collar
+      for (let k = 0; k < 3; k++) mb.tor([-0.03 - k * 0.04, -0.005 * k, 0], 0.034 - k * 0.006, 0.004, 10, 4, C('#5a4a6a')); }); }, // rings on the body
+  butterfly({ add, C }) { add('nx', 0, [0, 0, 0], mb => { const pts = []; for (let k = 0; k < 9; k++) { const a = k * 0.7, r = 0.03 - k * 0.0025; pts.push([0.135 + Math.cos(a) * r, -0.02 - Math.sin(a) * r, 0]); } for (let k = 0; k < pts.length - 1; k++) mb.caps(pts[k], pts[k + 1], 0.003, 0.003, 4, C('#3a2a1e')); // curled tongue
+      for (let k = 0; k < 6; k++) mb.sph([0.04 + Math.sin(k) * 0.02, 0.03, Math.sin(k * 2.1) * 0.03], 0.012, 4, C('#5a4a3a'), 0); }); }, // fuzz on its back
+  bird({ add, C }) { const w = C('#ffffff'), dk = C('#1c3a7a');
+    add('nx', 0, [0, 0, 0], mb => { mb.tor([0.17, 0.09, 0.06], 0.03, 0.006, 12, 4, w); mb.tor([0.17, 0.09, -0.06], 0.03, 0.006, 12, 4, w); // white eye rings
+      mb.caps([0.13, 0.08, 0.07], [0.22, 0.075, 0.03], 0.012, 0.006, 5, dk); mb.caps([0.13, 0.08, -0.07], [0.22, 0.075, -0.03], 0.012, 0.006, 5, dk); // dark eye stripes
+      for (let k = 0; k < 9; k++) mb.sph([0.08 - (k % 3) * 0.05, -0.05 - Math.floor(k / 3) * 0.02, (k % 2 ? 1 : -1) * (0.03 + (k % 3) * 0.015)], 0.009, 4, C('#e08a4a'), 0); }); }, // speckles on the chest
+  fish({ add, C }) { const sc = C('#ffb878'), dk = C('#c8642a');
+    add('nx', 0, [0, 0, 0], mb => { for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const x = 0.1 - k * 0.04 - (r % 2) * 0.02, y = 0.05 - r * 0.04; for (const z of [-1, 1]) mb.sph([x, y, z * (0.055 - Math.abs(y) * 0.2 - Math.abs(x - 0.02) * 0.12)], [0.014, 0.012, 0.004], 5, sc, 0); } // overlapping scales
+      for (const k of [-1, 1]) { const pts = [[0.15, 0.06, 0.05 * k], [0.12, 0.0, 0.058 * k], [0.14, -0.06, 0.048 * k]]; mb.caps(pts[0], pts[1], 0.004, 0.004, 4, dk); mb.caps(pts[1], pts[2], 0.004, 0.004, 4, dk); } // gill lines
+      mb.tri2([0.04, 0.12, 0], [-0.03, 0.2, 0], [-0.06, 0.12, 0], dk); }); }, // a dark spine on the top fin
+  jelly({ add, C }) { add('nx', 0, [0, 0, 0], mb => { for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.08 + (k % 3) * 0.06, y = 0.34 - (r / 0.33) ** 2 * 0.3; mb.sph([Math.cos(a) * r, y, Math.sin(a) * r], [0.022, 0.008, 0.022], 6, glowC(C('#fff0fb')), 0); } // glowing dots on the bell
+      for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.8; mb.tor([Math.cos(a) * 0.04, -0.05 - k * 0.02, Math.sin(a) * 0.04], 0.045, 0.012, 12, 5, C('#ffb0e8', 0.7)); } }); }, // frilly ruffles under the bell
+  beetle({ add, C, part }) { const head = part('head'), sh = C('#55607a');
+    add('nx', 0, [0, 0, 0], mb => { for (const k of [-1, 1]) for (let q = 0; q < 4; q++) mb.caps([0.1 - q * 0.07, 0.115 - q * 0.004, 0.06 * k], [0.06 - q * 0.07, 0.12 - q * 0.004, 0.09 * k], 0.006, 0.004, 4, sh); // shine streaks on the shell
+      mb.caps([0.14, 0.0, 0], [-0.22, 0.02, 0], 0.003, 0.003, 4, C('#0e1018')); }); // the split down the shell
+    add('nx', head, [0, 0, 0], mb => { for (const k of [-1, 1]) mb.caps([0.08, -0.02, 0.03 * k], [0.12, -0.04, 0.01 * k], 0.008, 0.003, 4, C('#3a4252')); }); }, // little jaws
+};
 // how each part moves. s: { t (seconds), walk (step phase), mv (0..1 moving), blink (0..1), hop (0..1 height), seed }
 function rigPose(part, s) {
   const a = part.anim, t = s.t, w = s.walk + (part.ph || 0), mv = s.mv, k = part.side || 1;
@@ -769,6 +843,6 @@ function drawRig(G, rig, M, s, outline) {
   for (let i = 0; i < rig.parts.length; i++) {
     const p = rig.parts[i], pose = rigPose(p, s) || {}, at = pose.p ? [p.at[0] + pose.p[0], p.at[1] + pose.p[1], p.at[2] + pose.p[2]] : p.at;
     const L = M4.model(at, pose.R || I3, pose.s), Wm = M4.mul(p.parent < 0 ? M : W[p.parent], L); W.push(Wm);
-    G.draw(p.m, Wm); if (outline) G.outline(p.m, Wm, 0.02);
+    G.draw(p.m, Wm); if (outline && p.anim !== 'nx') G.outline(p.m, Wm, 0.02);
   }
 }
