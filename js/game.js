@@ -552,6 +552,10 @@ class Game {
         for (const cl of list) near.push({ ...cl, x: cl.x + W + Math.sin(t * 0.012 + cl.ph) * 40 });
       }
       if (Math.hypot(c.target[0] - CLOUD_SEA.x, c.target[2] - CLOUD_SEA.z) < 2600) near.push(this.cloudSea || (this.cloudSea = cloudSea(this.T.N)));
+      // landmark smoke, steam and cloud rings (they move, so they're made fresh every frame)
+      for (const s of this.landmarks) { if (!s || (!s.plumes && !s.ring)) continue; const dx = s.x - c.target[0], dz = s.z - c.target[2]; if (dx * dx + dz * dz > 5000 * 5000) continue;
+        if (s.plumes) for (const pl of s.plumes) if (pl.h > 60 || dx * dx + dz * dz < 900 * 900) near.push(plumePuffs(pl, t));
+        if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
     }
     let rainK = 0, stormNear = null, underStorm = false, stormD = 1e9;

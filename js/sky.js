@@ -66,6 +66,18 @@ function buildCloudModels(gl, N) {
   out.lens = [make(put => { for (let L = 0; L < 3; L++) for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, d = Math.sqrt(R(k, L + 110)); put(Math.cos(a) * d * (220 - L * 50), L * 26, Math.sin(a) * d * (140 - L * 32), 45 - L * 6, 0.7 + L * 0.12, 0.85); } })];
   return out;
 }
+// the big heaped clouds are drawn solid (shape 12, lit like a ball); thin layered ones stay soft and faint
+const SOLID_CLOUDS = { cumulus: 1, congestus: 1, cb: 1, supercell: 1, lens: 1 }, FAINT_CLOUDS = { cirrus: 0.45, alto: 0.6, stratus: 0.7, strato: 0.75 };
+// smoke and steam that keep rising: n puffs climb from p, grow, drift with the wind and fade out, then start again
+function plumePuffs(pl, t) {
+  const out = pl.buf || (pl.buf = new Float32Array(pl.n * 6));
+  for (let i = 0; i < pl.n; i++) {
+    const f = (t * pl.sp / pl.h + i / pl.n) % 1, sw = Math.sin(i * 2.4 + t * 0.3) * pl.r0 * 0.6;
+    out[i * 6] = f * pl.h * pl.wind + sw; out[i * 6 + 1] = f * pl.h; out[i * 6 + 2] = Math.cos(i * 1.7 + t * 0.25) * pl.r0 * 0.6 + f * pl.h * 0.12;
+    out[i * 6 + 3] = pl.r0 + (pl.r1 - pl.r0) * Math.sqrt(f); out[i * 6 + 4] = pl.b * (0.8 + 0.4 * f); out[i * 6 + 5] = (pl.a || 0.75) * Math.min(1, f * 6) * (1 - f) * 1.3;
+  }
+  return { kind: 'smoke', x: pl.p[0], y: pl.p[1], z: pl.p[2], s: 1, rot: 0, puffs: out };
+}
 // put the puffs of all clouds near the camera into a particle buffer, far ones first
 function fillClouds(out, list, eye, tint, flash, maxN) {
   const P = []; let n = 0;
@@ -73,18 +85,18 @@ function fillClouds(out, list, eye, tint, flash, maxN) {
     const pf = cl.puffs, c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
     for (let i = 0; i < pf.length; i += 6) {
       const lx = pf[i] * S, lz = pf[i + 2] * S, x = cl.x + lx * c - lz * s, y = cl.y + pf[i + 1] * S, z = cl.z + lx * s + lz * c;
-      P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S, pf[i + 4], pf[i + 5], dark && flash ? flash : 0, dark ? 1 : 0]);
+      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark && flash ? flash : 0, dark ? 1 : 0, sol ? 12 : 11, cl.kind === 'smoke' ? 1 : 0]);
     }
   }
   // keep the nearest puffs when there are too many (so the clouds right above you never vanish), then draw far to near
-  if (P.length > maxN) { P.sort((a, b) => a[0] / (a[8] ? 16 : 1) - b[0] / (b[8] ? 16 : 1)); P.length = maxN; } // storm clouds count as closer: they're the ones you must see
+  if (P.length > maxN) { P.sort((a, b) => a[0] / (a[10] ? 400 : a[8] ? 16 : 1) - b[0] / (b[10] ? 400 : b[8] ? 16 : 1)); P.length = maxN; } // storm clouds count as closer: they're the ones you must see
   P.sort((a, b) => b[0] - a[0]);
   const top = tint.top, bot = tint.bot;
   for (const q of P) {
     if (n >= maxN) break;
     const b = q[5], f = q[7], o = n * 44, dk = q[8] ? 0.34 + 0.66 * b : 1; // storm clouds get properly dark underneath
     const r = (bot[0] + (top[0] - bot[0]) * b) * dk + f, g = (bot[1] + (top[1] - bot[1]) * b) * dk + f, bl = (bot[2] + (top[2] - bot[2]) * b) * (dk * 0.9 + 0.1) + f * 1.1;
-    let k = 0; for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const j = o + k * 11; out[j] = q[1]; out[j + 1] = q[2]; out[j + 2] = q[3]; out[j + 3] = cx; out[j + 4] = cy; out[j + 5] = q[4]; out[j + 6] = r; out[j + 7] = g; out[j + 8] = bl; out[j + 9] = q[6]; out[j + 10] = 11; k++; }
+    let k = 0; for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const j = o + k * 11; out[j] = q[1]; out[j + 1] = q[2]; out[j + 2] = q[3]; out[j + 3] = cx; out[j + 4] = cy; out[j + 5] = q[4]; out[j + 6] = r; out[j + 7] = g; out[j + 8] = bl; out[j + 9] = q[6]; out[j + 10] = q[9]; k++; }
     n++;
   }
   return n;
