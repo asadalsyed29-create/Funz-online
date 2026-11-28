@@ -69,7 +69,7 @@ html.nx .srvT b{font-weight:700;font-size:17px}
 html.nx .srvNote{font-weight:500;color:#ffd98a}
 
 /* ---------- HUD ---------- */
-html.nx #roomBox,html.nx #clock,html.nx #effects,html.nx #toast,html.nx #toolName,html.nx #people,html.nx #chatLog,html.nx #tabs,html.nx #hotbar,html.nx #fishBar{
+html.nx #roomBox,html.nx #clock,html.nx #effects,html.nx #toast,html.nx #toolName,html.nx #people,html.nx #chatLog,html.nx #tabs,html.nx #hotbar{
   background:var(--chip);border:2px solid var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 0 var(--inkS)}
 html.nx #roomBox{border-radius:14px;font-weight:600}
 html.nx #roomBox .live{border:1.5px solid var(--ink);width:11px;height:11px}
@@ -224,3 +224,32 @@ html.nx body.touch #emotes{background:var(--grain),linear-gradient(180deg,#ffcf5
 html.nx body.touch #emotes button{background:linear-gradient(180deg,#fff2c0,#ffd88a)}
 /* Players list: a small dark slate */
 html.nx #people{background:var(--grain),linear-gradient(180deg,rgba(40,48,64,.92),rgba(26,30,42,.92))}
+
+/* fishing bar: a lake seen through a wooden dock frame, with reeds and a red-white bobber line */
+html.nx #fishBar{border-radius:16px;border:3px solid var(--ink);padding:10px 12px 12px;background:repeating-linear-gradient(90deg,#8a5d38 0 22px,#7a5030 22px 24px);box-shadow:0 5px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.25)}
+html.nx #fishBar .fbTrack{height:32px;background:linear-gradient(180deg,#5ab8e8 0,#2f86c4 40%,#1d5f96 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -6px 0 rgba(10,30,60,.35)}
+html.nx #fishBar .fbTrack::before{content:"";position:absolute;inset:auto 0 0 0;height:10px;background:repeating-linear-gradient(100deg,transparent 0 10px,rgba(70,140,60,.75) 10px 12px,transparent 12px 26px)}
+html.nx #fishBar .fbZone{border:2px dashed #b8ffb0;background:rgba(122,255,154,.28);border-radius:8px}
+html.nx #fishBar .fbZone.on{background:rgba(122,255,154,.5)}
+html.nx #fishBar .fbProg{height:10px;border-radius:6px;background:#3a2414;border:2px solid var(--ink)}
+html.nx #fishBar .fbProg i{background:repeating-linear-gradient(90deg,#e8343a 0 10px,#fff 10px 20px)}
+html.nx #fishBar .fbHint{color:#fff4dc;font-weight:600;-webkit-text-stroke:3px #3a2414;paint-order:stroke fill;margin-top:6px}
+/* hide and seek: a cloth blindfold over the screen with the count stitched in the middle */
+html.nx #blind{background:repeating-linear-gradient(8deg,#2a1e3e 0 6px,#251a38 6px 12px),#2a1e3e}
+html.nx #blind::before{content:"";position:absolute;left:-5%;right:-5%;top:38%;height:24%;background:linear-gradient(180deg,#3a2a56,#2e2148);transform:rotate(-2deg);border-top:3px dashed rgba(255,210,63,.55);border-bottom:3px dashed rgba(255,210,63,.55);box-shadow:0 8px 0 rgba(0,0,0,.25)}
+html.nx #blind>*{position:relative}
+html.nx #blind span{font-size:76px;color:#ffd23f}
+html.nx #blind em{color:#e8dcff;font-weight:600;opacity:1}
+/* the install screen: an admission ticket with a torn edge */
+html.nx #gate{background:radial-gradient(120% 90% at 50% 0,#2c5a8a,#0f1830 70%)}
+html.nx .gBox{background:#fff6e4;color:#2a1e10;border:3px solid var(--ink);border-radius:18px;padding:22px 18px 18px;box-shadow:0 8px 0 var(--ink);position:relative;box-sizing:border-box}
+html.nx .gBox::before,html.nx .gBox::after{content:"";position:absolute;top:118px;width:22px;height:22px;border-radius:50%;background:#173052;border:3px solid var(--ink)}
+html.nx .gBox::before{left:-14px}html.nx .gBox::after{right:-14px}
+html.nx .gLogo{border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);border-radius:22px}
+html.nx #gate h1{color:#14203a;font-weight:700;border-top:3px dashed #d8c8a8;padding-top:12px;width:100%}
+html.nx #gate .gSub{color:#5a4a34}
+html.nx .gSteps{background:#f2e6cc;border:2px solid #d8c8a8;color:#2a1e10}
+html.nx .gLink{color:#2a64b0}
+html.nx #gateInstall{background:linear-gradient(180deg,#ff8a5a,#e85a3a);color:#fff;border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink)}
+/* admin button: black and gold like its panel */
+html.nx #adminBtn{background:linear-gradient(180deg,#2a2a30,#121216);color:#ffd23f;border:2px solid #c8a03a}
