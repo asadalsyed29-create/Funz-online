@@ -555,13 +555,13 @@ function plazaPropsNX(mb, H, s, y) {
 // the fountain's extra detail (owner beta): carved rings on the pool wall, water in both bowls,
 // water spilling over the bowl lips, little carved heads on the pillar and a ring of tiles round the pool
 function fountainNX(mb, y) {
-  const C = hex, water = C('#7cc8ec'), pool = C('#5ab0e0'), foam = C('#f2fbff'), stone = C(BC.stoneD);
+  const C = hex, pool = C('#5ab0e0'), foam = C('#f2fbff'), stone = C(BC.stoneD);
   for (const yy of [y + 0.05, y + 0.55]) mb.tor([0, yy, 0], 4.62, 0.07, 32, 4, stone);
   for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; mb.box(Math.cos(a) * 4.62 - 0.12, y + 0.15, Math.sin(a) * 4.62 - 0.12, Math.cos(a) * 4.62 + 0.12, y + 0.45, Math.sin(a) * 4.62 + 0.12, shadeC(C(BC.stoneL), 0.9), true, true); }
   mb.cyl(0, y + 2.52, 0, 1.85, 1.85, 0.05, 16, pool, true); mb.cyl(0, y + 3.95, 0, 0.92, 0.92, 0.04, 12, pool, true);
-  // thin curtains of water spilling over both bowl lips, with foam where they land
-  mb.cyl(0, y + 0.95, 0, 2.4, 2.1, 1.62, 28, water, false); mb.cyl(0, y + 2.5, 0, 1.22, 1.1, 1.45, 20, water, false);
-  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; mb.ico(Math.cos(a) * 2.42, y + 0.95, Math.sin(a) * 2.42, [0.28, 0.1, 0.28], 0, () => foam); }
+  // ripples and foam where the water from the bowls lands in the pool
+  for (const r of [2.3, 2.9, 3.5]) mb.tor([0, y + 0.66, 0], r, 0.035, 36, 3, foam);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; mb.ico(Math.cos(a) * 2.25, y + 0.68, Math.sin(a) * 2.25, [0.22, 0.06, 0.22], 0, () => foam); }
   for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283, ca = Math.cos(a), sa = Math.sin(a);
     mb.ico(ca * 0.62, y + 1.6, sa * 0.62, [0.18, 0.2, 0.18], 0, () => C(BC.stone)); mb.ico(ca * 0.78, y + 1.58, sa * 0.78, 0.07, 0, () => C('#2a2c34'));
   }
