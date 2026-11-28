@@ -470,6 +470,7 @@ function buildStructure(mb, p, s, item, L, rnd) {
     }
   }
   if (window.NAUTIC_NX && STRUCT_LIFE_NX[p.type]) STRUCT_LIFE_NX[p.type](mb, H, C, rnd, s, L);
+  if (window.NAUTIC_NX && STRUCT_TRIM_NX[p.type]) STRUCT_TRIM_NX[p.type](mb, H, C, rnd, p);
 }
 
 // ---------- the reworked structures (owner beta): each place gets its own lived-in details ----------
@@ -558,4 +559,57 @@ const STRUCT_LIFE_NX = {
     NXP.at(mb, 6, 6, 0.3, () => { H.box(-0.45, -0.2, -0.45, 0.45, 0.6, 0.45, '#8a6a44'); H.box(0.5, -0.2, -0.3, 1.2, 0.45, 0.4, '#7a5a38'); H.box(-0.3, 0.6, -0.3, 0.35, 1.15, 0.3, '#9a7a50'); mb.push([1.6, 0.05, 0], M4.rotY(0.5)); mb.caps([0, 0, 0], [0, 0, 1.0], 0.03, 0.03, 4, C('#a07a46')); MB.tube(mb, [[-0.35, 0.02, 1.0], [0, 0.08, 1.05], [0.35, 0.02, 1.0]], 0.03, 4, C('#8a909a')); mb.pop(); });
     NXP.at(mb, -5, 7, 0, () => { mb.caps([0, -0.3, 0], [0, 2.5, 0], 0.07, 0.06, 5, C(BC.woodD)); mb.caps([0, 2.4, 0], [0.7, 2.4, 0], 0.04, 0.04, 4, C(BC.woodD)); mb.cyl(0.7, 1.9, 0, 0.12, 0.12, 0.3, 6, glowC(C('#ffd890')), false); mb.cyl(0.7, 2.2, 0, 0.15, 0.03, 0.12, 6, C('#2a2c34')); });
   },
+};
+
+// The rework, part two: each building itself gets its own hand-placed architectural details
+// (weathering, trims, carvings, frost...). Every type is done by hand for that building only.
+const STRUCT_TRIM_NX = {
+  ruins(mb, H, C, rnd, p) { const desert = p.b === 4, moss = C(desert ? '#b8a060' : '#5f8a44');
+    for (let k = 0; k < 14; k++) { const x = -8 + k * 1.2, h = 6 - rnd(k + 300) * 1.2; mb.ico(x, h, -9 + 0.7, [0.55, 0.18, 0.4], 0, () => shadeC(moss, 0.85 + rnd(k) * 0.25)); } // moss creeping over the back wall top
+    for (let k = 0; k < 6; k++) { const a = k * 1.1; mb.ico(-9 + Math.cos(a) * 2.45, 0.3 + k * 1.3, -9 + Math.sin(a) * 2.45, [0.35, 0.25, 0.35], 0, () => shadeC(moss, 0.9)); } // moss up the tall tower
+    for (const x of [-2.9, 2.1]) for (let k = 0; k < 4; k++) H.deco(x - 0.04, 3.2 + k * 0.45, 9.7, x + 0.84, 3.24 + k * 0.45, 9.74, '#6e6a62'); // carved courses on the gate posts
+    mb.ico(0, 5.6, 9.75, [0.5, 0.45, 0.08], 0, () => C('#8a857a')); mb.ico(0, 5.6, 9.8, [0.22, 0.2, 0.05], 0, () => C(desert ? '#c87a3a' : '#5a6a8a')); }, // a worn crest over the gate
+  circle(mb, H, C, rnd) { for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; mb.push([Math.cos(a) * 3.3, 0.88, Math.sin(a) * 3.3], M4.rotY(-a)); H.deco(-0.04, 0, -0.35, 0.04, 0.02, 0.35, glowC(C('#c8d8ff'))); mb.pop(); } // runes cut in the top step
+    for (let k = 0; k < 10; k++) { const a = rnd(k + 500) * 6.28, r = 6.6 + rnd(k + 501) * 0.6; mb.ico(Math.cos(a) * r, -0.05, Math.sin(a) * r, [0.25, 0.08, 0.2], 0, () => C('#6e8a5a')); } // grass tufts against the dais
+    mb.tor([0, 1.32, 0], 1.0, 0.08, 4, 4, C('#5a5662')); }, // a stone collar round the monolith foot
+  village(mb, H, C) { mb.push([-8, 0, -7]); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.39; mb.push([Math.cos(a) * 2.9, 0.92, Math.sin(a) * 2.9], M4.rotY(-a)); H.deco(-0.06, 0, -0.04, 0.06, 0.5, 0.04, '#cfc6b4'); mb.pop(); } mb.pop(); // buttress stones round the windmill
+    mb.push([7.5, 0, 7.5], M4.rotY(-0.6)); for (const x of [-2, 2]) { H.deco(x - 0.5, 0.95, 2.0, x + 0.5, 1.05, 2.4, '#7a5a3a'); for (let k = 0; k < 4; k++) mb.sph([x - 0.35 + k * 0.23, 1.15, 2.2], 0.13, 6, C(['#ff6a6a', '#ffd24a', '#c86aff', '#ff9ad0'][k]), 0); } // window boxes full of flowers
+    mb.cyl(-2.2, 5.6, -1, 0.3, 0.3, 2.4, 6, C('#a89a8a')); mb.cyl(-2.2, 8.0, -1, 0.4, 0.4, 0.2, 6, C('#7a6a5a')); mb.pop(); // a chimney
+    mb.push([8, 0, -6]); mb.tor([0, 2.4, 0], 2.72, 0.06, 16, 4, C('#a8885a')); mb.pop(); }, // a rope tie round the hut thatch
+  tower(mb, H, C, rnd) { for (let k = 0; k < 18; k++) { const sd = k % 4, y = 1 + rnd(k + 600) * 12, t = rnd(k + 601) * 5 - 2.5, o = 3.02; const [x, z] = sd === 0 ? [t, o] : sd === 1 ? [o, t] : sd === 2 ? [t, -o] : [-o, t]; mb.ico(x, y, z, [0.28, 0.16, 0.28], 0, () => C('#7f7a70')); } // stones that stick out of the keep
+    for (let k = 0; k < 4; k++) { const y = 2.6 + k * 3.2; mb.box(-3.12, y, -3.12, 3.12, y + 0.14, 3.12, C('#8a857b'), true); } // string courses round the keep
+    for (const [sx, sz] of [[-1, -1], [1, 1]]) mb.ico(sx * 3.05, 0.2, sz * 3.05, [0.8, 0.5, 0.8], 0, () => C('#6f8a4e')); }, // moss at the corner feet
+  bigtree(mb, H, C) { for (let k = 0; k < 9; k++) { const a = k * 0.7, y = 1 + k * 1.4; mb.ico(Math.cos(a) * 3.0, y, Math.sin(a) * 3.0, [0.5, 0.3, 0.5], 0, () => C(k % 2 ? '#5aa04a' : '#4a8a3e')); } // ivy climbing the trunk
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; mb.caps([Math.cos(a) * 5.5, 7.2, Math.sin(a) * 5.5], [Math.cos(a) * 5.5, 8.2, Math.sin(a) * 5.5], 0.08, 0.08, 4, C(BC.woodD)); } // posts round the deck
+    for (let k = 0; k < 6; k++) { const a0 = k * 1.05, a1 = (k + 1) * 1.05; mb.caps([Math.cos(a0) * 5.5, 8.0, Math.sin(a0) * 5.5], [Math.cos(a1) * 5.5, 8.0, Math.sin(a1) * 5.5], 0.05, 0.05, 4, C('#c8a878')); } }, // a rope rail
+  cabin(mb, H, C) { for (let k = 0; k < 9; k++) { const t = 0.05 + k * 0.1; for (const sd of [-1, 1]) mb.box(sd * 4.6 * (1 - t) - 0.2, 7.4 * t - 0.02, -4.5, sd * 4.6 * (1 - t) + 0.2, 7.4 * t + 0.04, 4.5, C(k % 2 ? '#5a4640' : '#4e3c36'), true); } // shingle rows down both roof sides
+    for (let k = 0; k < 6; k++) mb.ico(-4.3 + k * 0.4, 0.15, -4.5 + (k % 2) * 0.3, [0.25, 0.25, 0.2], 0, () => C('#6a8a4a')); // ferns by the back corner
+    mb.ico(-2.2, 9.1, -1.5, [0.3, 0.25, 0.3], 0, () => C('#d8d8dc')); }, // a puff of smoke leaving the stove pipe
+  pyramid(mb, H, C) { for (let k = 0; k < 12; k++) { const x = -6 + k * 1.1; mb.push([x, 6.7, 6.52]); H.deco(-0.2, 0, 0, 0.2, 0.4, 0.05, k % 2 ? '#c8a050' : '#5ae8d8'); mb.pop(); } // a painted frieze along the front
+    for (const sx of [-1, 1]) { mb.push([sx * 3.6, 1.2, 9.5]); mb.lathe([[0.6, 0], [0.5, 0.8], [0.7, 1.4], [0.8, 1.6]], 8, smoothC(C('#e8cc90')), 0); mb.cyl(0, 1.6, 0, 0.6, 0.6, 0.05, 8, glowC(C('#ffd06a'))); mb.pop(); } // two fire bowls by the pool
+    for (let k = 0; k < 8; k++) mb.ico(-13 + k * 3.6, 1.2, 13.05, [0.6, 0.15, 0.08], 0, () => C('#c8a868')); }, // sand drifted on the plinth edge
+  pod(mb, H, C) { mb.push([-4.5, 1.6, 0], M4.mul3(M4.rotY(0.12), M4.rotZ(0.05))); for (let k = 0; k < 6; k++) mb.ico(-4 + k * 0.9, 1.9 + Math.sin(k) * 0.3, 1.3 - k * 0.05, [0.4, 0.25, 0.05], 0, () => C('#3a3a3e')); mb.pop(); // scorch marks on the hull
+    for (let k = 0; k < 5; k++) mb.caps([-0.4 + k * 0.1, 1.0, -0.8 + k * 0.35], [0.2 + k * 0.05, -0.2, -1.2 + k * 0.4], 0.04, 0.03, 4, C(k % 2 ? '#e85a3a' : '#3ab8e8')); // torn wires hanging from the break
+    for (const [x, z] of [[2.5, -3], [-1, 3.5]]) mb.ico(x, 0.5, z, [0.8, 1.0, 0.8], 0, () => C('#8a8f98')); }, // a little smoke left over
+  igloo(mb, H, C) { for (let k = 0; k < 16; k++) { const x = -6.8 + k * 0.9; mb.cyl(x, 1.9 - (k % 3) * 0.15, 7.6, 0, 0.07, 0.3 + (k % 3) * 0.15, 4, C('#e4f4ff')); } // icicles under the front wall
+    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) mb.sph([sx * 7 + Math.cos(k) * 1.6, 4.7, 7 + Math.sin(k) * 1.6], [0.4, 0.15, 0.4], 6, C('#ffffff'), 0); // snow piled on the tower tops
+    mb.ico(-2, 2.2, -3, [1.2, 0.3, 1.2], 0, () => C('#ffffff')); }, // a fresh snow cap on the little igloo
+  frozen(mb, H, C) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.52, x = Math.cos(a) * 8, z = Math.sin(a) * 8; for (let q = 0; q < 3; q++) mb.tor([x, 2.5 + q * 2.4, z], 1.0 - q * 0.04, 0.05, 6, 3, glowC(C('#dff6ff'))); } // frost rings round each spire
+    for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283, r = 3 + (k % 3) * 1.8; mb.push([Math.cos(a) * r, 0.81, Math.sin(a) * r], M4.rotY(a)); H.deco(-0.6, 0, -0.01, 0.6, 0.01, 0.01, '#f4fbff'); mb.pop(); } }, // frost cracks in the floor
+  stilts(mb, H, C) { for (let k = 0; k < 10; k++) { const a = k * 0.63; mb.caps([Math.cos(a) * 3.3, 3.4, Math.sin(a) * 3.3], [Math.cos(a) * 3.35, 2.4 - (k % 3) * 0.4, Math.sin(a) * 3.35], 0.05, 0.02, 4, C('#6a8a4a')); } // moss hanging off the stump
+    mb.push([0, 3.5, 0], M4.rotY(0.15)); for (let k = 0; k < 5; k++) H.deco(2.4, 0.3 + k * 0.5, -2 + k * 0.4, 2.46, 0.5 + k * 0.5, -1.4 + k * 0.4, '#3a4a2a'); mb.pop(); // patch boards nailed on
+    for (let k = 0; k < 4; k++) mb.sph([1.5 + k * 0.1, 12.5 + k * 0.5, -0.6], 0.25 + k * 0.12, 6, C('#9aa89a'), 0); }, // green-tinted chimney smoke
+  arch(mb, H, C, rnd) { for (let k = 0; k < 20; k++) { const a = rnd(k + 700) * 6.28, y = rnd(k + 701) * 6; const r = 8 * Math.sqrt(Math.max(0, 1 - ((y - 2) / 6.6) ** 2)); if (Math.sin(a) > 0.4 && y < 4) continue; mb.ico(Math.cos(a) * r, y, Math.sin(a) * r, [0.5, 0.3, 0.5], 0, () => C('#6e9a50')); } // moss patches over the outside
+    for (let k = 0; k < 6; k++) mb.cyl(-3 + k * 1.2, 0, 7 + (k % 2), 0.05, 0.02, 0.4, 4, C('#7aa85a')); }, // grass at the mouth
+  shroomring(mb, H, C) { for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; mb.caps([Math.cos(a) * 3.4, 7.42, Math.sin(a) * 3.4], [Math.cos(a) * 6.8, 7.75, Math.sin(a) * 6.8], 0.03, 0.02, 3, C('#e8d8c0')); } // gills under the cap
+    for (let k = 0; k < 8; k++) { const a = k * 0.8 + 0.3; mb.ico(Math.cos(a) * 3.1, 0.1, Math.sin(a) * 3.1, [0.4, 0.25, 0.4], 0, () => C('#6aa85a')); } // moss round the stem foot
+    mb.push([0, 0, 2.6]); for (let k = 0; k < 5; k++) mb.sph([-0.75 + k * 0.38, 2.35, 0.02], 0.08, 5, C(['#ff9ad8', '#9aff6a', '#ffd24a', '#9ad8ff', '#ff9a6a'][k]), 0); mb.pop(); }, // a string of little beads over the door
+  wreck(mb, H, C) { mb.push([0, 0.8, 0], M4.mul3(M4.rotX(1.2), M4.rotZ(0.05))); for (let k = 0; k < 16; k++) mb.ico(-8 + k * 1.1, -1.4 + Math.sin(k * 1.7) * 0.4, 2.8, [0.3, 0.2, 0.1], 0, () => C(k % 3 ? '#e8e0cc' : '#5a7a4a')); mb.pop(); // barnacles and weed on the hull
+    for (let k = 0; k < 7; k++) mb.ico(-9 + k * 3, 0.0, -3.5 + Math.sin(k) * 0.6, [0.8, 0.12, 0.3], 0, () => C('#e8d8a8')); }, // sand washed up against the side
+  lighthouse(mb, H, C) { for (let k = 0; k < 4; k++) { const sx = k % 2 ? 1 : -1, sz = k < 2 ? 1 : -1; for (let q = 0; q < 5; q++) mb.ico(sx * 3.3, 0.6 + q * 0.2, sz * 3.3, [0.25, 0.08, 0.25], 0, () => C('#e8e0c8')); } // bolts and plates at each foot
+    for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; mb.sph([Math.cos(a) * 2.6, 18.4, Math.sin(a) * 2.6], 0.06, 4, C('#5a6070'), 0); } // rivets round the gallery
+    mb.cyl(0, 21.0, 0, 1.4, 0.3, 0.9, 8, C('#d8443a')); mb.cyl(0, 21.9, 0, 0.06, 0.06, 0.8, 4, C('#3a3f55')); }, // a red cap and a weather rod on the lamp
+  cave(mb, H, C, rnd) { for (let k = 0; k < 8; k++) mb.cyl(-1.6 + k * 0.45, 4.2 - (k % 3) * 0.2, 1.5, 0, 0.06, 0.4, 4, glowC(C('#a8d8f0'))); // glowing drips at the mouth
+    for (let k = 0; k < 10; k++) { const x = -1.6 + rnd(k + 800) * 3.2, z = 1.5 + rnd(k + 801) * 7; mb.ico(x, -0.45, z, [0.15, 0.08, 0.15], 0, () => C('#5a5550')); } // pebbles between the rails
+    H.flatBox(-2.3, 3.5, 1.25, 2.3, 3.55, 1.75, '#3a2a1a'); }, // a dark band on the lintel
 };
