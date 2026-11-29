@@ -81,30 +81,8 @@ function drawStar(g, x, y, r, color) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   g.closePath(); g.fill(); g.restore();
 }
-// hand-drawn replacements used by the sticker icons
-const ICON_NX_PATHS = {
-  gear: F('M18.8 10.3L21.5 10.6L21.5 13.4L18.8 13.7L18.0 15.6L19.7 17.7L17.7 19.7L15.6 18.0L13.7 18.8L13.4 21.5L10.6 21.5L10.3 18.8L8.4 18.0L6.3 19.7L4.3 17.7L6.0 15.6L5.2 13.7L2.5 13.4L2.5 10.6L5.2 10.3L6.0 8.4L4.3 6.3L6.3 4.3L8.4 6.0L10.3 5.2L10.6 2.5L13.4 2.5L13.7 5.2L15.6 6.0L17.7 4.3L19.7 6.3L18.0 8.4Z') + '<path d="M18.8 10.3L21.5 10.6L21.5 13.4L18.8 13.7L18.0 15.6L19.7 17.7L17.7 19.7L15.6 18.0L13.7 18.8L13.4 21.5L10.6 21.5L10.3 18.8L8.4 18.0L6.3 19.7L4.3 17.7L6.0 15.6L5.2 13.7L2.5 13.4L2.5 10.6L5.2 10.3L6.0 8.4L4.3 6.3L6.3 4.3L8.4 6.0L10.3 5.2L10.6 2.5L13.4 2.5L13.7 5.2L15.6 6.0L17.7 4.3L19.7 6.3L18.0 8.4Z"/><circle cx="12" cy="12" r="3.3"/>',
-  music: F('M6 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM15 16a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM11 5.5l9-2V8l-9 2z') + '<circle cx="8.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path d="M11 18V5.5l9-2V16"/><path d="M11 10l9-2"/>',
-  coin: F('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') + '<circle cx="12" cy="12" r="9"/><path d="M12 7.2l1.4 2.9 3.2.4-2.3 2.2.6 3.1L12 14.3l-2.9 1.5.6-3.1-2.3-2.2 3.2-.4z"/>',
-  moon: F('M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z') + '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/><circle cx="9" cy="14" r="1.2"/><circle cx="13.5" cy="17.5" r=".8"/>',
-  close: F('M5 7.5L7.5 5 12 9.5 16.5 5 19 7.5 14.5 12 19 16.5 16.5 19 12 14.5 7.5 19 5 16.5 9.5 12z') + '<path d="M5 7.5L7.5 5 12 9.5 16.5 5 19 7.5 14.5 12 19 16.5 16.5 19 12 14.5 7.5 19 5 16.5 9.5 12z"/>',
-};
-// The reworked look: sticker icons. A dark ink outline all round, a coloured body and white line work.
-const ICON_ACC = { seat: '#c98a4a', sofa: '#e0708a', news: '#ff8a5a', shirt: '#ff7ac8', music: '#a98aff', musicOff: '#9aa3b5', coin: '#ffc93a', quest: '#f2d9a0', chat: '#5ab8ff', bag: '#ffae3a',
-  spawn: '#ff5a5a', build: '#ffb85a', gear: '#9fb4d0', chip: '#5ae0a0', wire: '#ff8a5a', cut: '#ff6a6a', pick: '#c0c8d8', star: '#ffd23a', fly: '#8ad8ff', sun: '#ffc93a', moon: '#c8d0ff',
-  phone: '#7ab8ff', tablet: '#7ab8ff', computer: '#7ab8ff', leave: '#ff7a6a', check: '#5ae08a', up: '#5ae0c0', down: '#8a9aff', users: '#5ae08a', close: '#ff6a6a', clear: '#ff8a8a', announce: '#ffb85a',
-  go: '#5ae0c0', bring: '#5ab8ff', freeze: '#9ae8ff', thaw: '#ffb85a', mute: '#ff8a8a', unmute: '#5ae08a', say: '#ffd27a', kick: '#ff8a5a', ban: '#ff5a5a', smile: '#ffd23a', friends: '#5ab8ff', planet: '#b48aff',
-  camera: '#ff9a5a', map: '#7ae0a0', speed: '#ffd23a', nail: '#c0c8d8', tornado: '#b0b8c8', ship: '#5ff0e0', cloud: '#e8f0ff', share: '#5ab8ff', trophy: '#ffc93a' };
-const NX_INK = '#14203a';
 function icon(name, size = 20) {
-  const P = (window.NAUTIC_NX && ICON_NX_PATHS[name]) || ICON_PATHS[name] || '';
-  if (window.NAUTIC_NX && P) {
-    const acc = ICON_ACC[name] || '#5ae0c0';
-    const halo = P.replace(/fill="currentColor"/g, 'fill="' + NX_INK + '"').replace(/fill-opacity="[^"]*"/g, '').replace(/stroke="none"/g, 'stroke="' + NX_INK + '"');
-    const body = P.replace(/fill="currentColor" fill-opacity="[^"]*" stroke="none"/g, 'fill="' + acc + '" stroke="none"').replace(/fill="currentColor"/g, 'fill="#fff"');
-    return `<svg class="ic nxic" width="${size}" height="${size}" viewBox="-1 -1 26 26" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="${NX_INK}" stroke-width="4.4">${halo}</g><g stroke="#fff" stroke-width="1.9">${body}</g></svg>`;
-  }
-  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P}</svg>`;
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
 }
 // The same device icons, drawn on the game canvas next to names.
 function drawDeviceIcon(g, type, x, y, color) {
