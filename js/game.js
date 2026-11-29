@@ -520,10 +520,17 @@ class Game {
         prev = cur;
       }
     };
-    bolt([bx, top, bz], [bx + (Math.random() - 0.5) * 30, gy, bz + (Math.random() - 0.5) * 30], 16, 0.9, 0);
-    (this.bolts = this.bolts || []).push({ mesh: mb.build(this.gfx), t: 0.35 });
-    const dist = Math.hypot(bx - at[0], bz - at[2]);
-    this.flash = Math.max(this.flash, Math.max(0.25, 1 - dist / 1600));
+    // far bolts are drawn thicker so you can still see them come down out of the storm
+    const dist = Math.hypot(bx - at[0], bz - at[2]), rainR = (STORM_KINDS[cl.kind] || STORM_KINDS.cb).rain * cl.s;
+    const W0 = Math.max(0.9, dist * 0.006);
+    bolt([bx, top, bz], [bx + (Math.random() - 0.5) * 30, gy, bz + (Math.random() - 0.5) * 30], 16, W0, 0);
+    // a soft violet glow round the bolt, so it stands out against a pale sky
+    const hmb = new MeshBuilder(), hc = glowC(hex('#b8a8ff'));
+    { const core = mb.build(this.gfx), seg = (p0, p1, n) => { let prev = p0; for (let k = 1; k <= n; k++) { const t = k / n, cur = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t]; hmb.caps(prev, cur, W0 * 5, W0 * 5, 6, hc); prev = cur; } };
+      seg([bx, top, bz], [bx, gy, bz], 3); (this.bolts = this.bolts || []).push({ mesh: core, halo: hmb.build(this.gfx), t: 0.45 }); }
+    this.cloudFlash = { x: bx, z: bz, f: 1 };
+    // the storm cloud itself lights up; the whole sky only flashes when you're under the storm
+    if (dist < rainR * 1.3) this.flash = Math.max(this.flash, Math.max(0.2, 1 - dist / (rainR * 1.3)));
     setTimeout(() => Sound.play('thunder'), Math.min(4.5, dist / 343) * 1000 + 100);
     if (dist < 60 && this.fx) this.fx.burst([bx, gy + 0.5, bz], 30, { col: [0.9, 0.95, 1], size: 0.2 });
   }
@@ -558,6 +565,9 @@ class Game {
         if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
     }
+    // the cloud that just made lightning glows and flickers from inside
+    const CF = this.cloudFlash;
+    if (CF) { CF.f -= (o.dt || 0.016) * 1.4; if (CF.f <= 0) this.cloudFlash = null; else { const fl = CF.f * (0.55 + 0.45 * Math.abs(Math.sin(CF.f * 23))); for (const cl of near) { if (!STORM_KINDS[cl.kind] && cl.kind !== 'nimbo') continue; const R = (cl.kind === 'supercell' ? 1600 : 500) * cl.s, d = Math.hypot(cl.x - CF.x, cl.z - CF.z); if (d < R) cl.fl = fl * (1 - d / R * 0.6); } } }
     let rainK = 0, stormNear = null, underStorm = false, stormD = 1e9;
     for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? SK.rain : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8)); if (SK && d < SK.near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
     if (c.target[1] > 220) rainK = 0;
@@ -565,7 +575,7 @@ class Game {
     if (this.rain > 0.01) { const r = this.rain; sunC = sunC.map(v => v * (1 - r * 0.55)); zen = L3(zen, L3([0.36, 0.4, 0.48], [0.03, 0.04, 0.08], k), r * 0.75); hor = L3(hor, L3([0.58, 0.61, 0.67], [0.06, 0.07, 0.12], k), r * 0.75); fog = hor; fogD *= 1 + r * 0.9; amb = amb.map(v => v * (1 - r * 0.2)); }
     // lightning only comes out of a real thunderstorm cloud: a bolt from its base to the ground, then thunder after the sound travels
     if (stormNear && !this.under && !inSt && Math.random() < (o.dt || 0.016) * 0.22) this.strike(stormNear, c.target);
-    if (this.bolts && this.bolts.length) this.bolts = this.bolts.filter(b => { b.t -= o.dt || 0.016; if (b.t <= 0) { G.free(b.mesh); return false; } return true; });
+    if (this.bolts && this.bolts.length) this.bolts = this.bolts.filter(b => { b.t -= o.dt || 0.016; if (b.t <= 0) { G.free(b.mesh); if (b.halo) G.free(b.halo); return false; } return true; });
     const RTs = !RL && this.region && (regionTheme(this.region) || {}).sky;
     if (RTs) { const k2 = RTs.k * (1 - night * 0.5); hor = L3(hor, RTs.hor, k2); zen = L3(zen, RTs.zen, k2); fog = hor; fogD *= RTs.fog || 1; sunC = L3(sunC, RTs.sun, k2); if (RTs.amb) amb = amb.map(v => v * (1 - (1 - RTs.amb) * k2)); }
     if (this.region === 'dustmaw' && !RL) { const k2 = 1 - night * 0.8; hor = L3(hor, [0.9, 0.74, 0.55], 0.45 * k2); zen = L3(zen, [0.62, 0.6, 0.62], 0.2 * k2); fog = hor; fogD *= 1.3; sunC = L3(sunC, [1.05, 0.88, 0.7], 0.3 * k2); }
@@ -742,7 +752,7 @@ class Game {
     // the ship while it flies in or away (only on this screen)
     if (o.shipFx) this.drawShip(M4.model(o.shipFx.p, M4.mul3(M4.rotY(-o.shipFx.hd), M4.rotZ(o.shipFx.pitch || 0)), 1), o.shipFx.open || 0, o.shipFx.id);
     // lightning bolts (they glow)
-    if (this.bolts) { G.mat(0, 0, 0); G.tex(0); for (const b of this.bolts) if (Math.sin(b.t * 60) > -0.3) G.draw(b.mesh, null, 1, null, 1); }
+    if (this.bolts) { G.mat(0, 0, 0); G.tex(0); G.fog(Math.min(fogD, 1 / 6500)); for (const b of this.bolts) if (Math.sin(b.t * 60) > -0.3) G.draw(b.mesh, null, 1, null, 1); G.fog(); }
     // see-through things last
     G.blend(true); G.depthWrite(false);
     G.mat(0, 0, 0);
@@ -759,6 +769,7 @@ class Game {
       if (!this.cloudData) this.cloudData = new Float32Array(6000 * 44);
       const nCl = fillClouds(this.cloudData, near, c.eye, { top, bot }, this.flash, this.maxClouds || 2600);
       G.depthWrite(false); G.particles(this.cloudData, nCl, Math.min(fogD, 1 / 6500)); G.blend(true);
+      if (this.bolts) { G.mat(0, 0, 0); G.tex(0); G.fog(Math.min(fogD, 1 / 6500)); for (const b of this.bolts) if (b.halo && Math.sin(b.t * 60) > -0.3) G.draw(b.halo, null, 0.28 * Math.min(1, b.t * 4), null, 1); G.fog(); }
       G.fog();
     }
     if (o.chase) o.chase.drawFunnel(G, t);

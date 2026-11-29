@@ -426,6 +426,20 @@ void main(){
       const puffs = 1 + Math.floor(R() * 3); for (let k = 0; k < puffs; k++) fillP(g, k ? '#b8bcc4' : '#d8dce4', () => g.arc(lean + between(-3, 5), -h - 4 - k * 4, 2.4 + k * 0.8, 0, 7));
       for (let k = 0, n = Math.floor(R() * 4); k < n; k++) { const x = between(-w + 2, w - 2); fillP(g, '#4a8a3e', () => { g.moveTo(x - 2, 2); g.lineTo(x, -3); g.lineTo(x + 2, 2); }); }
       top = [lean, -h - 2];
+    } else if (I.kind === 'cloudspire' && I.shape && typeof spireForm === 'function') {
+      // drawn from the spire's real shape, seen from the side
+      const rock = ['#8a8a96', '#7e8a92', '#958c86', '#86808e'][Math.floor(R() * 4)], F = spireForm(I, 0), k = 34 / I.H;
+      let lo = 1e9, hi2 = -1e9; for (const tb of F.tubes) tb.pts.forEach((q, i) => { lo = Math.min(lo, q[0] - tb.r[i]); hi2 = Math.max(hi2, q[0] + tb.r[i]); }); if (F.blocks) for (const bl of F.blocks) { const e = Math.abs(bl.w * Math.cos(bl.rot)) + Math.abs(bl.d * Math.sin(bl.rot)); lo = Math.min(lo, bl.a - e); hi2 = Math.max(hi2, bl.a + e); }
+      const ox = -(lo + hi2) / 2, X = a => (a + ox) * k, Y = y => 2 - y * k;
+      for (const tb of F.tubes) { const P = tb.pts;
+        for (let i = 0; i + 1 < P.length; i++) { const [a0, y0] = P[i], [a1, y1] = P[i + 1], l = Math.hypot(a1 - a0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (a1 - a0) / l, r0 = tb.r[i] * 0.95, r1 = tb.r[i + 1] * 0.95;
+          poly(rock, [[X(a0 + nx * r0), Y(y0 + ny * r0)], [X(a1 + nx * r1), Y(y1 + ny * r1)], [X(a1 - nx * r1), Y(y1 - ny * r1)], [X(a0 - nx * r0), Y(y0 - ny * r0)]]);
+          poly(shade(rock, 0.72), [[X(a0 - nx * r0 * 0.25), Y(y0 - ny * r0 * 0.25)], [X(a1 - nx * r1 * 0.25), Y(y1 - ny * r1 * 0.25)], [X(a1 - nx * r1), Y(y1 - ny * r1)], [X(a0 - nx * r0), Y(y0 - ny * r0)]]); }
+        const e = P[P.length - 1], er = tb.r[P.length - 1]; poly('#6aa24a', [[X(e[0] - er), Y(e[1]) - 1], [X(e[0] + er), Y(e[1]) - 1], [X(e[0] + er), Y(e[1]) + 0.4], [X(e[0] - er), Y(e[1]) + 0.4]]); }
+      if (F.blocks) F.blocks.forEach((bl, j) => { const e = Math.abs(bl.w * Math.cos(bl.rot)) + Math.abs(bl.d * Math.sin(bl.rot)); poly(j % 2 ? shade(rock, 0.9) : rock, [[X(bl.a - e), Y(bl.y0)], [X(bl.a + e), Y(bl.y0)], [X(bl.a + e), Y(bl.y1)], [X(bl.a - e), Y(bl.y1)]]); poly(shade(rock, 0.72), [[X(bl.a + e * 0.45), Y(bl.y0)], [X(bl.a + e), Y(bl.y0)], [X(bl.a + e), Y(bl.y1)], [X(bl.a + e * 0.45), Y(bl.y1)]]); poly('#6aa24a', [[X(bl.a - e), Y(bl.y1) - 1], [X(bl.a + e), Y(bl.y1) - 1], [X(bl.a + e), Y(bl.y1)], [X(bl.a - e), Y(bl.y1)]]); });
+      if (F.S.crown) poly(shade(rock, 0.86), [[X(F.S.a - F.S.r), Y(F.S.y)], [X(F.S.a + F.S.r), Y(F.S.y)], [X(F.S.a + F.S.r), Y(F.S.y - F.S.crown)], [X(F.S.a - F.S.r), Y(F.S.y - F.S.crown)]]);
+      const ry = Y(I.H * 0.66); fillP(g, '#ffffff', () => { g.ellipse(X(0) - 7, ry, between(5, 8), 2.4, 0, 0, 7); g.ellipse(X(0) + 7, ry + between(-1, 1), between(6, 9), 2.8, 0, 0, 7); });
+      top = [X(F.S.a), Y(F.S.y)];
     } else if (I.kind === 'cloudspire') {
       const rock = ['#8a8a96', '#7e8a92', '#958c86', '#86808e'][Math.floor(R() * 4)], h = between(30, 36), lean = between(-2.5, 2.5);
       if (I.v === 1) { for (let k = 0; k < 5; k++) { const y0 = 2 - k * h / 5, y1 = y0 - h / 5 + 1, ww = 7 - k * 0.6 + between(-0.5, 0.5); poly(k % 2 ? shade(rock, 0.9) : rock, [[-ww + lean * k / 5, y0], [-ww + 0.6 + lean * k / 5, y1], [ww - 0.6 + lean * k / 5, y1], [ww + lean * k / 5, y0]]); poly(shade(rock, 0.65), [[-ww - 1 + lean * k / 5, y1 + 0.6], [ww + 1 + lean * k / 5, y1 + 0.6], [ww + 1 + lean * k / 5, y1 - 0.4], [-ww - 1 + lean * k / 5, y1 - 0.4]]); } }
