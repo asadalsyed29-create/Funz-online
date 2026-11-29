@@ -81,7 +81,7 @@ function landsOf(theme) {
     if (out.some(q => Math.hypot(q.x - x, q.z - z) < (q.R + S.R) * 1.25 + 120)) continue;
     const kc = used[kind] = (used[kind] || 0) + 1; let pk = 0; while (pk < PLACE_KINDS.length && out.some(q => q.place === PLACE_KINDS[(pOff + n * 3 + pk) % PLACE_KINDS.length])) pk++; const place = PLACE_KINDS[(pOff + n * 3 + pk) % PLACE_KINDS.length]; // no two places alike
     const v = (kc + nOff) % 3; // landmarks of the same kind each get a different shape and height
-    out.push({ id: 'land' + n, kind, v, name: LAND_NAMES[kind][(nOff + kc * 2) % LAND_NAMES[kind].length], x, z, R: S.R, H: (LAND_VH[kind] || [S.H])[v] || S.H, LR: S.LR, dir: Math.floor(rnd() * 4), place, placeName: PLACE_NAMES[place][(nOff + n) % 3], shape: kind === 'cloudspire' ? SPIRE_SHAPES[(sh0 + kc * 3) % SPIRE_SHAPES.length] : undefined });
+    out.push({ id: 'land' + n, kind, v, name: LAND_NAMES[kind][(nOff + kc * 2) % LAND_NAMES[kind].length], x, z, R: S.R, H: (LAND_VH[kind] || [S.H])[v] || S.H, LR: S.LR, dir: Math.floor(rnd() * 4), place, placeName: PLACE_NAMES[place][(nOff + n) % 3], shape: kind === 'cloudspire' ? SPIRE_SHAPES[(sh0 + kc * 3) % SPIRE_SHAPES.length] : undefined, pal: kind === 'cloudspire' ? (sh0 * 5 + kc * 2 + 1) % SPIRE_ROCK.length : undefined });
     n++;
   }
   _lands[theme] = out; return out;
@@ -128,10 +128,19 @@ function landProfile(I, d, N, x, z) {
 const landAt = (theme, x, z) => { const L = landsOf(theme); if (!L) return null; let best = null, bd = 1e18; for (const I of L) { const d = Math.hypot(x - I.x, z - I.z) / I.R; if (d < bd) { bd = d; best = I; } } return bd < 1.3 ? best : null; };
 
 // ---------- the giant spires: each one its own real shape ----------
-// Every spire in a region gets a different one: a straight basalt column, an elbow, a corkscrew, a fork,
-// an arch, a leaning tower, a stack of offset blocks or an hourglass with a wide table on top.
-const SPIRE_SHAPES = ['straight', 'elbow', 'twist', 'fork', 'arch', 'lean', 'stack', 'hourglass'];
-const SPIRE_TXT = { straight: 'a sheer straight column of rock', elbow: 'a rock tower bent like an elbow', twist: 'a rock tower twisted like a corkscrew', fork: 'a rock tower that splits into two prongs', arch: 'a giant stone arch', lean: 'a huge leaning tower of rock', stack: 'a tower of giant stacked blocks', hourglass: 'an hourglass of rock with a wide table on top' };
+// Every spire in a region gets a different one: a straight column, an elbow, a corkscrew, a fork,
+// a leaning tower or an hourglass with a wide table on top.
+const SPIRE_SHAPES = ['straight', 'elbow', 'twist', 'fork', 'lean', 'hourglass'];
+// each spire's own rock: its colour, the colour of its layers, how thick the layers are, and what grows or lies on its ledges
+const SPIRE_ROCK = [
+  { name: 'granite', rock: '#8d8f96', band: '#7a7c84', top: '#5f8a4a', bandH: 46 },
+  { name: 'sandstone', rock: '#c9a878', band: '#b4895a', top: '#a8a05a', bandH: 22 },
+  { name: 'basalt', rock: '#4e4c50', band: '#5e5b60', top: '#4f7a42', bandH: 70 },
+  { name: 'limestone', rock: '#cfc9bb', band: '#b5ad9c', top: '#6f9a52', bandH: 34 },
+  { name: 'ironstone', rock: '#9a5c44', band: '#7c4634', top: '#8a8a4a', bandH: 28 },
+  { name: 'slate', rock: '#5d6872', band: '#4e5862', top: '#eef2f6', bandH: 18 },
+];
+const SPIRE_TXT = { straight: 'a sheer straight column of rock', elbow: 'a rock tower bent like an elbow', twist: 'a rock tower twisted like a corkscrew', fork: 'a rock tower that splits into two prongs', lean: 'a huge leaning tower of rock', hourglass: 'an hourglass of rock with a wide table on top' };
 // in local units: a = sideways, y = height, b = towards the side the cool place faces. Tubes are rings of rock along a path.
 function spireForm(I, Y = 0) {
   const H = I.H, T = [], path = (f, n, rf, sides = 14) => { const pts = [], r = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(f(t)); r.push(rf(t)); } T.push({ pts, r, sides }); };
@@ -139,7 +148,7 @@ function spireForm(I, Y = 0) {
   const chain = segs => { const pts = []; for (const [f, n] of segs) for (let i = pts.length ? 1 : 0; i <= n; i++) pts.push(f(i / n)); return pts; };
   const fromPts = (pts, rf, sides = 14) => T.push({ pts, r: pts.map((_, i) => rf(i / (pts.length - 1))), sides });
   const cub = (p0, p1, p2, p3) => t => { const u = 1 - t; return [0, 1, 2].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
-  let S, blocks = null;
+  let S;
   switch (I.shape) {
     case 'straight': // one sheer column with a few shorter ones leaning on its back
       path(L3([0, Y, 0], [0, H, 0]), 40, t => 150 - 32 * t, 7);
@@ -158,21 +167,14 @@ function spireForm(I, Y = 0) {
       fromPts(chain([[cub([0, H * 0.5, 0], [0, H * 0.7, 0], [190, H * 0.68, 0], [190, H * 0.88, 0]), 18], [L3([190, H * 0.88, 0], [190, H, 0]), 4]]), t => 100 - 40 * t);
       fromPts(chain([[cub([0, H * 0.5, 0], [0, H * 0.62, 0], [-215, H * 0.6, 0], [-215, H * 0.74, 0]), 16], [L3([-215, H * 0.74, 0], [-215, H * 0.8, 0]), 2]]), t => 92 - 40 * t);
       S = { a: 190, b: 0, y: H, r: 56 }; break; }
-    case 'arch': { // two legs that meet high up in an arch; the top is a stone table on the middle of the arch
-      const ya = H - 95; path(t => { const q = Math.PI * (1 - t); return [330 * Math.cos(q), Y + (ya - Y) * Math.sin(q), 0]; }, 64, t => 125 - 50 * Math.sin(Math.PI * t));
-      S = { a: 0, b: 0, y: ya + 75 * 1.15 + 3, r: 62, crown: 70 }; break; }
     case 'lean': { // one huge tower leaning to the side
       const e = [330, H - 40, 0]; path(L3([0, Y, 0], e), 44, t => 165 - 70 * t);
       const tilt = Math.atan2(330, H - 40 - Y); S = { a: 330, b: 0, y: H - 40 + 95 * Math.sin(tilt) * 1.15 + 4, r: 84, crown: 60 }; break; }
-    case 'stack': { // giant blocks piled up, each turned and shifted from the one under it
-      const n = 7, hb = (H - Y) / n, A = [0, 40, -28, 55, -12, 30, -38], B = [0, -22, 24, -32, 8, -16, 0]; blocks = [];
-      for (let k = 0; k < n; k++) blocks.push({ a: A[k], b: B[k], y0: Y + k * hb - (k ? 4 : 0), y1: Y + (k + 1) * hb, w: 138 - k * 9, d: 116 - k * 7, rot: k * 0.31 * (k % 2 ? 1 : -1) });
-      const t = blocks[n - 1]; S = { a: t.a, b: t.b, y: H, r: Math.min(t.w, t.d) * 0.85 }; break; }
     default: { // hourglass: wide foot, thin waist, then a huge round table hanging out over everything
       path(L3([0, Y, 0], [0, H, 0]), 56, t => t < 0.45 ? 72 + 110 * (1 - t / 0.45) ** 2 : 72 + 150 * ((t - 0.45) / 0.55) ** 2.2, 16);
       S = { a: 0, b: 0, y: H, r: 196 }; }
   }
-  return { tubes: T, blocks, S };
+  return { tubes: T, S };
 }
 // a tube of rough rock along a path: rings with a bumpy edge, flat faces (it looks cut by hand), a flat cap at the end
 function rockTube(mb, W, tube, colFn, R, seed, capCol) {
@@ -183,19 +185,14 @@ function rockTube(mb, W, tube, colFn, R, seed, capCol) {
     const t = nrm(sub(P[Math.min(n - 1, i + 1)], P[Math.max(0, i - 1)]));
     if (!u) u = nrm(cross(t, Math.abs(t[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); else { const k = dot(u, t); u = nrm([u[0] - t[0] * k, u[1] - t[1] * k, u[2] - t[2] * k]); }
     const v = cross(t, u), ring = [];
-    for (let k = 0; k < sides; k++) { const a = k / sides * 6.2832, rr = r[i] * (1 + 0.09 * Math.sin(a * 3 + i * 0.37 + seed) + 0.08 * (R(i * 31 + k, seed) - 0.5)); ring.push([P[i][0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * rr, P[i][1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * rr, P[i][2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * rr]); }
+    // crags and bulges that run round and up the rock, and every so often a jutting ledge
+    const ledge = R(i, seed + 5) < 0.11 && i > 2 && i < n - 3 ? 1.13 : R(i - 1, seed + 5) < 0.11 && i > 3 && i < n - 2 ? 1.05 : 1;
+    for (let k = 0; k < sides; k++) { const a = k / sides * 6.2832, rr = r[i] * ledge * (1 + 0.1 * Math.sin(a * 2 + i * 0.21 + seed) + 0.07 * Math.sin(a * 5 - i * 0.43 + seed * 2) + 0.05 * Math.sin(a * 9 + i * 0.9) + 0.07 * (R(i * 31 + k, seed) - 0.5)); ring.push([P[i][0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * rr, P[i][1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * rr, P[i][2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * rr]); }
     rings.push({ c: P[i], t, ring });
   }
-  for (let i = 0; i + 1 < n; i++) for (let k = 0; k < sides; k++) { const A = rings[i].ring[k], B = rings[i].ring[(k + 1) % sides], C2 = rings[i + 1].ring[(k + 1) % sides], D = rings[i + 1].ring[k]; mb.quad(A, B, C2, D, colFn((A[1] + C2[1]) / 2, i, k)); }
+  for (let i = 0; i + 1 < n; i++) for (let k = 0; k < sides; k++) { const A = rings[i].ring[k], B = rings[i].ring[(k + 1) % sides], C2 = rings[i + 1].ring[(k + 1) % sides], D = rings[i + 1].ring[k]; const u1 = sub(B, A), v1 = sub(D, A), nn = nrm(cross(u1, v1)); mb.quad(A, B, C2, D, colFn((A[1] + C2[1]) / 2, i, k, nn[1])); if (nn[1] > 0.55) (rings.ups = rings.ups || []).push([(A[0] + B[0] + C2[0] + D[0]) / 4, (A[1] + B[1] + C2[1] + D[1]) / 4, (A[2] + B[2] + C2[2] + D[2]) / 4]); }
   const e = rings[n - 1]; for (let k = 0; k < sides; k++) mb.tri(e.c, e.ring[k], e.ring[(k + 1) % sides], capCol);
   return rings;
-}
-// one big block of the stack: a box turned by rot, with its edges knocked off a little
-function rockBlock(mb, W, bl, colFn, capCol) {
-  const c = Math.cos(bl.rot), s = Math.sin(bl.rot), q = (x, z, y) => W([bl.a + x * c - z * s, y, bl.b + x * s + z * c]), ch = 0.88;
-  const ring = [[bl.w * ch, bl.d], [bl.w, bl.d * ch], [bl.w, -bl.d * ch], [bl.w * ch, -bl.d], [-bl.w * ch, -bl.d], [-bl.w, -bl.d * ch], [-bl.w, bl.d * ch], [-bl.w * ch, bl.d]];
-  for (let k = 0; k < 8; k++) { const [x0, z0] = ring[k], [x1, z1] = ring[(k + 1) % 8]; for (let j = 0; j < 4; j++) { const ya = bl.y0 + (bl.y1 - bl.y0) * j / 4, yb = bl.y0 + (bl.y1 - bl.y0) * (j + 1) / 4; mb.quad(q(x0, z0, ya), q(x0, z0, yb), q(x1, z1, yb), q(x1, z1, ya), colFn((ya + yb) / 2, k, j)); } } // in bands, like layers of rock
-  for (let k = 1; k + 1 < 8; k++) { mb.tri(q(...ring[0], bl.y1), q(...ring[k + 1], bl.y1), q(...ring[k], bl.y1), capCol); mb.tri(q(...ring[0], bl.y0), q(...ring[k], bl.y0), q(...ring[k + 1], bl.y0), colFn(bl.y0, 9, 0)); }
 }
 
 // ---------- building them ----------
@@ -327,15 +324,26 @@ function buildLand(gl, st, T, I, idx) {
   } else if (I.kind === 'cloudspire' && I.shape) {
     // the spire's own shape, the cool place stuck on its side, elevators that keep clear of the rock, and its top
     const px = -dz, pz = dx, base = gAt(cx, cz) - 18, W = q => [cx + px * q[0] + dx * q[2], q[1], cz + pz * q[0] + dz * q[2]];
-    const F = spireForm(I, base), rockC = C(theme0(T).rock), capC = shadeC(C(theme0(T).g), 0.9);
-    const colFn = (y, i, k) => shadeC(rockC, 0.74 + (Math.floor(y / 42) % 2) * 0.1 + R(i * 7 + k, 77) * 0.12 + Math.min(0.12, (y - base) / I.H * 0.14));
+    const PR = SPIRE_ROCK[I.pal || 0], cold = LAND_GROUP[T.theme] === 'cold', F = spireForm(I, base), rockC = C(PR.rock), bandC = C(PR.band), topC = C(cold ? '#eef2f6' : PR.top), capC = topC;
+    const colFn = (y, i, k, ny = 0) => {
+      if (ny > 0.35 && R(i * 13 + k, 91) < 0.75) return shadeC(topC, 0.9 + R(i, k + 3) * 0.12); // moss, grass or snow on ledges and anything facing up
+      let c = Math.floor((y + R(k >> 2, 92) * PR.bandH * 0.4) / PR.bandH) % 2 ? bandC : rockC; // layers, slightly wavy
+      if (R(k, 93 + (i >> 3)) < 0.1) c = shadeC(c, 0.66); // dark cracks running down the rock
+      else if (R(i * 7 + k, 94) < 0.05) c = mixC(c, hex('#d8dcc0'), 0.35); // lichen
+      if (y > I.H * 0.82 && (cold || PR.name === 'slate') && R(i + k * 3, 95) < 0.35) c = mixC(c, hex('#eef2f6'), 0.6); // snow dusting up high
+      return shadeC(c, 0.82 + R(i * 7 + k, 77) * 0.14 + Math.min(0.1, (y - base) / I.H * 0.12));
+    };
     const ringsOf = F.tubes.map((tb, q) => rockTube(mb, W, tb, colFn, R, q * 1.7 + idx, capC));
-    if (F.blocks) F.blocks.forEach(bl => rockBlock(mb, W, bl, colFn, capC));
+    // little wind-bent pines, bushes and loose boulders on the ledges, so the rock looks lived on
+    { let n = 0; for (const rs of ringsOf) for (const [q, p] of (rs.ups || []).entries()) { if (n > 26 || R(q, 96 + n) > 0.45) continue; n++;
+      const sc = 1.2 + R(q, 97) * 1.6, kind = cold ? 2 : Math.floor(R(q, 98) * 3);
+      if (kind === 0) { dmb.cyl(p[0], p[1] - 0.5, p[2], 0.35 * sc, 0.25 * sc, 3 * sc, 5, C('#5a4030')); dmb.cone(p[0], p[1] + 2 * sc, p[2], 2 * sc, 5 * sc, 7, shadeC(C('#3e6a3a'), 0.85 + R(q, 99) * 0.25)); }
+      else if (kind === 1) dmb.ico(p[0], p[1] + 0.8 * sc, p[2], 1.6 * sc, 1, () => shadeC(C(PR.top), 0.75 + R(q, 100) * 0.2));
+      else dmb.ico(p[0], p[1] + 0.6 * sc, p[2], 1.8 * sc, 0, () => shadeC(rockC, 0.8 + R(q, 101) * 0.2)); } }
     const deckY = Math.round(I.H * 0.42), L = 26, Wd = 20, LW = L * DS, WW = Wd * DS;
     // where the side of the rock is at the cool place's height, going out in the direction it faces
     let ca, cb, rIn;
-    if (F.blocks) { const bl = F.blocks.reduce((m, q) => Math.abs((q.y0 + q.y1) / 2 - deckY) < Math.abs((m.y0 + m.y1) / 2 - deckY) ? q : m), c = Math.cos(bl.rot), s2 = Math.sin(bl.rot), lx = s2, lz = c; ca = bl.a; cb = bl.b; rIn = Math.min(bl.w / Math.max(0.01, Math.abs(lx)), bl.d / Math.max(0.01, Math.abs(lz))) - 6; }
-    else { const rs = ringsOf[0], half = I.shape === 'arch' ? Math.floor(rs.length / 2) : rs.length; let bi = 0; for (let i = 0; i < half; i++) if (Math.abs(rs[i].c[1] - deckY) < Math.abs(rs[bi].c[1] - deckY)) bi = i;
+    { const rs = ringsOf[0]; let bi = 0; for (let i = 0; i < rs.length; i++) if (Math.abs(rs[i].c[1] - deckY) < Math.abs(rs[bi].c[1] - deckY)) bi = i;
       const c0 = rs[bi].c; ca = (c0[0] - cx) * px + (c0[2] - cz) * pz; cb = (c0[0] - cx) * dx + (c0[2] - cz) * dz; let m = 0; for (const v of rs[bi].ring) m = Math.max(m, (v[0] - c0[0]) * dx + (v[2] - c0[2]) * dz); rIn = m * 0.9 - 5; }
     const d0 = W([ca, deckY, cb + rIn]), mid = W([ca, deckY, cb + rIn + LW * 0.5]);
     mb.push(d0, rot, DS); dmb.push(d0, rot, DS);
@@ -344,7 +352,6 @@ function buildLand(gl, st, T, I, idx) {
     for (const sd of [-1, 1]) dmb.caps(W([ca + sd * WW * 0.35, deckY - 1, cb + rIn + LW * 0.75]), W([ca + sd * WW * 0.3, deckY - 26, cb + rIn - 4]), 1.1, 1.4, 6, shadeC(rockC, 0.7)); // braces under the deck
     // how far out the rock reaches anywhere: every lift rises in a clear column past that
     let reach = 0; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) reach = Math.max(reach, (v[0] - cx) * dx + (v[2] - cz) * dz);
-    if (F.blocks) for (const bl of F.blocks) reach = Math.max(reach, bl.b + Math.hypot(bl.w, bl.d));
     const bOut = Math.max(reach + 30, I.LR * 0.55 + 20), col = (y, side = 0) => W([ca + side, y, bOut]);
     const pb = col(0); pb[1] = gAt(pb[0], pb[2]) + 0.3;
     for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, pb[1] - 3, pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76'), true, true);
@@ -372,7 +379,7 @@ function buildLand(gl, st, T, I, idx) {
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
     s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: [pb[0] - px * 5, pb[1] + 2, pb[2] - pz * 5] });
     s.signs.push({ p: [mid[0], deckY + 12, mid[2]], t: I.placeName });
-    let ext = 0; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) ext = Math.max(ext, Math.hypot(v[0] - cx, v[2] - cz)); if (F.blocks) ext = Math.max(ext, reach);
+    let ext = 0; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) ext = Math.max(ext, Math.hypot(v[0] - cx, v[2] - cz));
     const P2 = []; for (let k = 0; k < 70; k++) { const a = k / 70 * 6.2832 + R(k, 80) * 0.08, d = Math.min(ext, 420) + 60 + R(k, 81) * 170, hh = R(k, 82); P2.push(Math.cos(a) * d, hh * 40, Math.sin(a) * d, 38 + R(k, 83) * 30 - hh * 10, 0.45 + hh * 0.6, 1); }
     s.ring = { kind: 'cumulus', x: cx, y: I.H * 0.66, z: cz, s: 1, rot: 0, ph: 0, puffs: new Float32Array(P2) };
     s.rad = Math.max(s.rad, reach + 80); s.far = 9000;
