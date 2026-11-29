@@ -351,8 +351,13 @@ void main(){
     glyphs(fill)(0, 0); if (textCache.size > 400) textCache.clear(); textCache.set(key, c); return c;
   };
   // draw pixel text: S = how big each pixel is, align 'center' or 'left'
-  const ptext = (g, t, x, y, S, fill, align = 'center') => { const c = pixText(t, fill), w = c.width * S, h = c.height * S; g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(align === 'center' ? x - w / 2 : x), Math.round(y - h / 2), w, h); };
-  const ptextW = (t, S) => (t.length * 6 + 2) * S;
+  // the beta look (pastel blue): clean lettering instead of chunky pixel letters
+  const PB = !!window.NAUTIC_BETA;
+  const ptextPB = (g, t, x, y, S, fill, align) => { g.save(); const big = S >= 3, sz = big ? 17 : 12; g.font = (big ? '600 ' : '600 ') + sz + 'px Georgia, "Times New Roman", serif'; try { g.letterSpacing = big ? '3px' : '1.5px'; } catch (e) {}
+    g.textAlign = align === 'center' ? 'center' : 'left'; g.textBaseline = 'middle'; const T = t.toUpperCase(); g.lineJoin = 'round'; g.lineWidth = big ? 4 : 3; g.strokeStyle = 'rgba(28,48,74,.82)'; g.strokeText(T, x, y); g.fillStyle = PB_FILL[fill] || '#ffffff'; g.fillText(T, x, y); g.restore(); };
+  const PB_FILL = { '#fff4dc': '#ffffff', '#ffc45a': '#fff1d0', '#ffd890': '#fff1d0', '#ffd27a': '#fff1d0', '#9fe8ff': '#dff6ff', '#5ff0e0': '#d8fff6' };
+  const ptext = (g, t, x, y, S, fill, align = 'center') => { if (PB) return ptextPB(g, t, x, y, S, fill, align); const c = pixText(t, fill), w = c.width * S, h = c.height * S; g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(align === 'center' ? x - w / 2 : x), Math.round(y - h / 2), w, h); };
+  const ptextW = (t, S) => PB ? t.length * (S >= 3 ? 14 : 9.5) + 6 : (t.length * 6 + 2) * S;
   // new drawings for the landmark islands and their places (several colours each)
   const fillP = (g, col, f) => { g.fillStyle = col; g.beginPath(); f(); g.fill(); };
   const SPR = {
@@ -379,12 +384,12 @@ void main(){
   function sprite(k, flag) {
     const key = k + '|' + (flag || ''); if (sprCache.has(key)) return sprCache.get(key);
     const N = 40, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.translate(N / 2, N - 7); g.scale(0.62, 0.62);
-    if (SPR[k]) SPR[k](g); else if (PICS[k]) drawPic(g, k, 0, 0, flag);
+    if (LAND_PIC.has(k)) landPic(g, LAND_PIC.get(k)); else if (SPR[k]) SPR[k](g); else if (PICS[k]) drawPic(g, k, 0, 0, flag);
     else { fillP(g, '#ffd27a', () => g.arc(0, -6, 6, 0, 7)); }
     if (SPR[k] && flag) { g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, -6); g.lineTo(9, -18); g.stroke(); fillP(g, flag === 'found' ? '#3ee04a' : '#a8acb4', () => { g.moveTo(9, -18); g.lineTo(17, -15); g.lineTo(11, -11); }); }
     const im = g.getImageData(0, 0, N, N), d = im.data, on = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) { on[i] = d[i * 4 + 3] > 110 ? 1 : 0; d[i * 4 + 3] = on[i] ? 255 : 0; }
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (on[i]) continue; if ((x > 0 && on[i - 1]) || (x < N - 1 && on[i + 1]) || (y > 0 && on[i - N]) || (y < N - 1 && on[i + N])) { d[i * 4] = 20; d[i * 4 + 1] = 16; d[i * 4 + 2] = 12; d[i * 4 + 3] = 255; } }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (on[i]) continue; if ((x > 0 && on[i - 1]) || (x < N - 1 && on[i + 1]) || (y > 0 && on[i - N]) || (y < N - 1 && on[i + N])) { if (PB) { d[i * 4] = 44; d[i * 4 + 1] = 62; d[i * 4 + 2] = 86; } else { d[i * 4] = 20; d[i * 4 + 1] = 16; d[i * 4 + 2] = 12; } d[i * 4 + 3] = 255; } }
     g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(im, 0, 0); sprCache.set(key, c); return c;
   }
   // draw a sprite with its bottom middle at x, y; returns the box it covers (for taps)
@@ -401,7 +406,65 @@ void main(){
   }
   // the landmark islands of a themed region, and the places on each one
   const landsHere = () => { const th = viewing() === 'berekor' ? (VOLCANO.on ? 'berekor' : null) : (REGIONS[viewing()] || {}).theme; return th && typeof landsOf === 'function' ? landsOf(th) : null; };
-  const landIcon = I => I.kind === 'special' ? I.id : I.kind;
+  // every landmark island gets its own picture: drawn from its own seed, its shape, and the thing on its top
+  const LAND_PIC = new Map();
+  const landIcon = I => { if (I.kind === 'special' || !['volcano', 'cloudspire', 'mesa', 'floating'].includes(I.kind)) return I.kind === 'special' ? I.id : I.kind;
+    const th = viewing() === 'berekor' ? 'berekor' : (REGIONS[viewing()] || {}).theme, L = landsHere() || [], key = 'L|' + th + '|' + I.id; if (!LAND_PIC.has(key)) LAND_PIC.set(key, { I, idx: L.indexOf(I), th }); return key; };
+  function landPic(g, P) {
+    const I = P.I; let s = 2166136261; for (const ch of P.th + I.id + I.name) s = Math.imul(s ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const R = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296), between = (a, b) => a + (b - a) * R();
+    const shade = (hx, k) => { const n = parseInt(hx.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; };
+    const poly = (col, pts) => fillP(g, col, () => { g.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) g.lineTo(q[0], q[1]); });
+    let top = [0, -14];
+    if (I.kind === 'volcano') {
+      const rock = ['#7a5a4a', '#6a5650', '#806048', '#5e5058'][Math.floor(R() * 4)], w = [15, 11, 18][I.v || 0], h = [16, 20, 13][I.v || 0], cw = between(3, 6), lean = between(-2, 2);
+      if (I.v === 2) poly(shade(rock, 0.85), [[-w - 2, 2], [-w + 3, -h * 0.55], [-w + 6, -h * 0.55], [-2, 2]]); // a little side cone
+      poly(rock, [[-w, 2], [-cw + lean, -h], [cw + lean, -h], [w, 2]]); poly(shade(rock, 0.72), [[cw * 0.4 + lean, -h], [cw + lean, -h], [w, 2], [w * 0.35, 2]]);
+      if (R() > 0.45) poly('#eef2f6', [[-cw - 2 + lean, -h + 4], [-cw + lean, -h], [cw + lean, -h], [cw + 2 + lean, -h + 4], [cw * 0.3 + lean, -h + 2.5], [-cw * 0.4 + lean, -h + 3.5]]); // snow on the shoulders
+      poly('#ff6a1a', [[-cw + lean, -h], [cw + lean, -h], [cw * 0.6 + lean, -h + 2.5], [-cw * 0.6 + lean, -h + 2.5]]);
+      const flows = 1 + Math.floor(R() * 3); for (let k = 0; k < flows; k++) { const x0 = lean + between(-cw * 0.5, cw * 0.5), x1 = x0 + between(-w * 0.6, w * 0.6); poly(k % 2 ? '#ffb347' : '#ff7a2a', [[x0 - 0.8, -h + 2], [x0 + 0.8, -h + 2], [x1 + 1.2, -h * between(0.1, 0.45)], [x1 - 0.4, -h * between(0.05, 0.4)]]); }
+      const puffs = 1 + Math.floor(R() * 3); for (let k = 0; k < puffs; k++) fillP(g, k ? '#b8bcc4' : '#d8dce4', () => g.arc(lean + between(-3, 5), -h - 4 - k * 4, 2.4 + k * 0.8, 0, 7));
+      for (let k = 0, n = Math.floor(R() * 4); k < n; k++) { const x = between(-w + 2, w - 2); fillP(g, '#4a8a3e', () => { g.moveTo(x - 2, 2); g.lineTo(x, -3); g.lineTo(x + 2, 2); }); }
+      top = [lean, -h - 2];
+    } else if (I.kind === 'cloudspire') {
+      const rock = ['#8a8a96', '#7e8a92', '#958c86', '#86808e'][Math.floor(R() * 4)], h = between(30, 36), lean = between(-2.5, 2.5);
+      if (I.v === 1) { for (let k = 0; k < 5; k++) { const y0 = 2 - k * h / 5, y1 = y0 - h / 5 + 1, ww = 7 - k * 0.6 + between(-0.5, 0.5); poly(k % 2 ? shade(rock, 0.9) : rock, [[-ww + lean * k / 5, y0], [-ww + 0.6 + lean * k / 5, y1], [ww - 0.6 + lean * k / 5, y1], [ww + lean * k / 5, y0]]); poly(shade(rock, 0.65), [[-ww - 1 + lean * k / 5, y1 + 0.6], [ww + 1 + lean * k / 5, y1 + 0.6], [ww + 1 + lean * k / 5, y1 - 0.4], [-ww - 1 + lean * k / 5, y1 - 0.4]]); } }
+      else if (I.v === 2) { poly(rock, [[-7, 2], [-4 + lean, -h * 0.85], [0 + lean, -h - 3], [4 + lean, -h * 0.85], [7, 2]]); for (const x of [-3.5, 0, 3.5]) poly(shade(rock, 0.7), [[x - 0.6, 2], [x * 0.6 + lean - 0.4, -h * 0.82], [x * 0.6 + lean + 0.4, -h * 0.82], [x + 0.6, 2]]); }
+      else { poly(rock, [[-7, 2], [-3 + lean, -h], [3 + lean, -h], [7, 2]]); poly(shade(rock, 0.75), [[1 + lean, -h], [3 + lean, -h], [7, 2], [2, 2]]); }
+      const ringY = -h * between(0.45, 0.65); fillP(g, '#ffffff', () => { g.ellipse(lean * 0.6 - 6, ringY, between(6, 9), 2.8, 0, 0, 7); g.ellipse(lean * 0.6 + 6, ringY + between(-1, 1), between(7, 10), 3.2, 0, 0, 7); });
+      if (R() > 0.5) fillP(g, '#e8eef6', () => g.ellipse(lean * 0.6 + between(-8, 8), -h * between(0.15, 0.3), between(4, 7), 2, 0, 0, 7)); // a lower wisp
+      for (let k = 0, n = 1 + Math.floor(R() * 3); k < n; k++) { const y = -h * between(0.2, 0.85); poly('#5a7a4a', [[lean * -y / h - 4, y], [lean * -y / h + 4, y], [lean * -y / h + 3, y + 0.8], [lean * -y / h - 3, y + 0.8]]); } // ledges with grass
+      top = [lean, -h - (I.v === 2 ? 3 : 0)];
+    } else if (I.kind === 'mesa') {
+      const pal = [['#b8643a', '#8a4a2a', '#d88a5a'], ['#c87a4a', '#9a5434', '#e8a070'], ['#a85a3e', '#7a3e2a', '#c8784e'], ['#c0704a', '#8e4c30', '#dc9468']][Math.floor(R() * 4)], w = between(13, 16), h = [14, 10, 17][I.v || 0];
+      if (I.v === 2) { poly(pal[0], [[-w, 2], [-w + 1, -h * 0.45], [w - 1, -h * 0.45], [w, 2]]); poly(pal[0], [[-w * 0.55, -h * 0.45], [-w * 0.5, -h], [w * 0.5, -h], [w * 0.55, -h * 0.45]]); }
+      else poly(pal[0], [[-w, 2], [-w + (I.v === 1 ? 0.5 : 4), -h], [w - (I.v === 1 ? 0.5 : 4), -h], [w, 2]]);
+      const bands = 2 + Math.floor(R() * 3); for (let k = 0; k < bands; k++) { const y = -h * (k + 1) / (bands + 1); poly(k % 2 ? pal[1] : pal[2], [[-w + 2, y], [w - 2, y], [w - 2, y + 1.2], [-w + 2, y + 1.2]]); }
+      if (R() > 0.4) fillP(g, '#2a1e18', () => { const x = between(-w * 0.5, w * 0.5); g.ellipse(x, -1, 2.2, 3, 0, Math.PI, 0); g.rect(x - 2.2, -1, 4.4, 3); }); // an arch or cave
+      const topW = I.v === 2 ? w * 0.5 : w - (I.v === 1 ? 0.5 : 4); poly('#6aa24a', [[-topW, -h], [topW, -h], [topW, -h - 2], [-topW, -h - 2]]);
+      for (let k = 0, n = Math.floor(R() * 3); k < n; k++) { const x = between(-topW + 2, topW - 2); poly('#3e8a3a', [[x - 0.8, -h - 2], [x - 0.8, -h - 7], [x + 0.8, -h - 7], [x + 0.8, -h - 2]]); poly('#3e8a3a', [[x + 0.8, -h - 4], [x + 3, -h - 4], [x + 3, -h - 6], [x + 0.8, -h - 5.4]]); } // cactus
+      top = [between(-topW * 0.4, topW * 0.4), -h - 2];
+    } else { // floating isles
+      const n = 2 + Math.floor(R() * 3), pts = []; for (let k = 0; k < n; k++) pts.push([between(-11, 11), 2 - k * between(7, 10), between(4, 7.5)]);
+      for (const [x, y, r] of pts) { poly('#7a6a5a', [[x - r, y], [x + r, y], [x + r * 0.2, y + r * 1.5]]); poly(shade('#7a6a5a', 0.75), [[x + r * 0.3, y], [x + r, y], [x + r * 0.2, y + r * 1.5]]); poly('#6ac24a', [[x - r, y - 2], [x + r, y - 2], [x + r, y + 0.6], [x - r, y + 0.6]]);
+        if (R() > 0.5) poly('#9fdcff', [[x + r - 1.4, y + 0.4], [x + r - 0.4, y + 0.4], [x + r - 0.4, y + r * 2.2], [x + r - 1.4, y + r * 2.2]]); // a waterfall off the edge
+        if (R() > 0.4) fillP(g, '#3e8a3a', () => g.arc(x + between(-r * 0.5, r * 0.5), y - 4, 2.4, 0, 7)); }
+      const hi = pts[pts.length - 1]; top = [hi[0], hi[1] - 2];
+    }
+    // the thing that stands on this island's top
+    const sk = SUMMIT_KINDS[((P.idx < 0 ? 0 : P.idx) * 3 + (I.v || 0)) % SUMMIT_KINDS.length], [tx, ty] = top;
+    const SUM = {
+      beacon: () => { poly('#5a5e68', [[tx - 1, ty], [tx + 1, ty], [tx + 0.6, ty - 6], [tx - 0.6, ty - 6]]); fillP(g, '#ffd23a', () => g.arc(tx, ty - 7, 1.8, 0, 7)); },
+      crystal: () => { poly('#8ff0ff', [[tx - 2, ty], [tx, ty - 7], [tx + 2, ty]]); poly('#c8a8ff', [[tx + 1, ty], [tx + 3, ty - 4], [tx + 4, ty]]); },
+      henge: () => { for (const x of [-3, 0, 3]) poly('#9a96a0', [[tx + x - 0.8, ty], [tx + x - 0.8, ty - 4], [tx + x + 0.8, ty - 4], [tx + x + 0.8, ty]]); poly('#9a96a0', [[tx - 4, ty - 4], [tx + 4, ty - 4], [tx + 4, ty - 5], [tx - 4, ty - 5]]); },
+      turbine: () => { poly('#e8ecf2', [[tx - 0.5, ty], [tx + 0.5, ty], [tx + 0.3, ty - 7], [tx - 0.3, ty - 7]]); for (let k = 0; k < 3; k++) { const a = k * 2.09 + 0.3; poly('#ffffff', [[tx, ty - 7], [tx + Math.cos(a) * 4.5, ty - 7 + Math.sin(a) * 4.5], [tx + Math.cos(a + 0.3) * 4, ty - 7 + Math.sin(a + 0.3) * 4]]); } },
+      dish: () => { poly('#c8ccd4', [[tx - 0.6, ty], [tx + 0.6, ty], [tx + 0.6, ty - 3], [tx - 0.6, ty - 3]]); fillP(g, '#e8ecf2', () => g.ellipse(tx, ty - 4.5, 3.6, 2, -0.4, 0, Math.PI)); },
+      tree: () => { poly('#6a4a2e', [[tx - 0.6, ty], [tx + 0.6, ty], [tx + 0.6, ty - 3], [tx - 0.6, ty - 3]]); fillP(g, '#4aa24a', () => g.arc(tx, ty - 5, 3, 0, 7)); },
+      ruin: () => { poly('#a8a49a', [[tx - 3, ty], [tx - 3, ty - 4], [tx - 1.5, ty - 4], [tx - 1.5, ty - 2], [tx + 1, ty - 2], [tx + 1, ty - 5], [tx + 3, ty - 5], [tx + 3, ty]]); },
+      statue: () => { poly('#c8c4b8', [[tx - 2, ty], [tx + 2, ty], [tx + 2, ty - 1.5], [tx - 2, ty - 1.5]]); fillP(g, '#c8c4b8', () => { g.rect(tx - 0.8, ty - 6, 1.6, 4.5); g.arc(tx, ty - 7, 1.2, 0, 7); }); },
+    };
+    (SUM[sk] || SUM.beacon)();
+  }
   function landSpots(I) {
     if (here()) { const gm = host.game(), s = gm && gm.landmarks && gm.landmarks.find(q => q.key === 'L:' + I.id); if (s && s.spots) return s.spots; }
     if (I.kind === 'special' || I.kind === 'plaza') return [];
@@ -432,6 +495,7 @@ void main(){
     $('mapMsg').textContent = '';
     const half = data.span / 2, [ax, az] = toScreen(-half, -half), s = data.span * view.k;
     pixBase(g, w, h, drawn ? dimg : img, ax, az, s, 4); hits = [];
+    if (PB) { g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(120,160,200,.42)'; g.fillRect(0, 0, w, h); g.restore(); } // a soft pastel wash
     // a thin frame around the edge of the world
     g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1; g.strokeRect(ax, az, s, s);
     const inView = (x, z, m = 40) => { const [px, py] = toScreen(x, z); return px > -m && py > -m && px < w + m && py < h + m; };
@@ -479,7 +543,7 @@ void main(){
         if (isle >= 0 && isleAt(q.x, q.z) !== isle) continue; if (!inView(q.x, q.z)) continue;
         const [rx, ry] = toScreen(q.x, q.z), [px, py] = q.scr || [rx, ry], pic = q.type || q.kind;
         if (q.scr) { g.save(); g.strokeStyle = 'rgba(255,244,220,.85)'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(px, py - 6); g.lineTo(rx, ry); g.stroke(); g.restore(); g.fillStyle = '#fff4dc'; g.fillRect(Math.round(rx) - 3, Math.round(ry) - 3, 6, 6); g.fillStyle = INK; g.fillRect(Math.round(rx) - 1, Math.round(ry) - 1, 2, 2); }
-        if (PICS[pic] || SPR[pic]) { const S = q.S || 2, bx = drawSprite(g, pic, px, py, S, q.flag); hits.push({ b: bx, act: q.act || (() => goSpot({ x: q.x, z: q.z, name: q.name })) }); lab(q.name, px, bx[3] + 9,  '700 11px Georgia, serif', q.col === '#ffffff' ? '#fff4dc' : q.col, q.pri || (q.kind === 'volcano' ? 9 : q.big ? 8 : 3), 'rgba(30,26,20,.85)', 3); continue; }
+        if (PICS[pic] || SPR[pic] || LAND_PIC.has(pic)) { const S = q.S || 2, bx = drawSprite(g, pic, px, py, S, q.flag); hits.push({ b: bx, act: q.act || (() => goSpot({ x: q.x, z: q.z, name: q.name })) }); lab(q.name, px, bx[3] + 9,  '700 11px Georgia, serif', q.col === '#ffffff' ? '#fff4dc' : q.col, q.pri || (q.kind === 'volcano' ? 9 : q.big ? 8 : 3), 'rgba(30,26,20,.85)', 3); continue; }
         const r = q.big ? 5.5 : 4;
         g.fillStyle = q.col; g.strokeStyle = '#0a1124'; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.stroke();
         lab(q.name, px, py + r + 9, '700 11px system-ui', q.col, q.big ? 8 : 3);
@@ -515,9 +579,9 @@ void main(){
     }
     // scale bar
     const steps = [50, 100, 250, 500, 1000, 2000, 5000]; let m = steps[0]; for (const st of steps) if (st * view.k < 120) m = st;
-    const bx = 12, by = h - 16; g.fillStyle = 'rgba(10,16,34,.75)'; g.fillRect(bx - 6, by - 16, m * view.k + 12, 24);
-    g.fillStyle = '#fff'; g.fillRect(bx, by, m * view.k, 3); g.fillRect(bx, by - 4, 2, 7); g.fillRect(bx + m * view.k - 2, by - 4, 2, 7);
-    g.textAlign = 'left'; g.font = '700 10px system-ui'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', bx, by - 9);
+    const bx = 12, by = h - 16; g.fillStyle = PB ? 'rgba(233,241,248,.9)' : 'rgba(10,16,34,.75)'; g.fillRect(bx - 6, by - 16, m * view.k + 12, 24);
+    g.fillStyle = PB ? '#2a4462' : '#fff'; g.fillRect(bx, by, m * view.k, 3); g.fillRect(bx, by - 4, 2, 7); g.fillRect(bx + m * view.k - 2, by - 4, 2, 7);
+    g.textAlign = 'left'; g.font = PB ? 'italic 600 11px Georgia, serif' : '700 10px system-ui'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', bx, by - 9);
   }
 
   function open() {
