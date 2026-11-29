@@ -85,7 +85,7 @@ function fillClouds(out, list, eye, tint, flash, maxN) {
     const pf = cl.puffs, c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
     for (let i = 0; i < pf.length; i += 6) {
       const lx = pf[i] * S, lz = pf[i + 2] * S, x = cl.x + lx * c - lz * s, y = cl.y + pf[i + 1] * S, z = cl.z + lx * s + lz * c;
-      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark && flash ? flash : 0, dark ? 1 : 0, sol ? 12 : 11, cl.kind === 'smoke' ? 1 : 0]);
+      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? 12 : 11, cl.kind === 'smoke' ? 1 : 0]);
     }
   }
   // keep the nearest puffs when there are too many (so the clouds right above you never vanish), then draw far to near
