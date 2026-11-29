@@ -188,11 +188,48 @@ function rockTube(mb, W, tube, colFn, R, seed, capCol) {
     // crags and bulges that run round and up the rock, and every so often a jutting ledge
     const ledge = R(i, seed + 5) < 0.11 && i > 2 && i < n - 3 ? 1.13 : R(i - 1, seed + 5) < 0.11 && i > 3 && i < n - 2 ? 1.05 : 1;
     for (let k = 0; k < sides; k++) { const a = k / sides * 6.2832, rr = r[i] * ledge * (1 + 0.1 * Math.sin(a * 2 + i * 0.21 + seed) + 0.07 * Math.sin(a * 5 - i * 0.43 + seed * 2) + 0.05 * Math.sin(a * 9 + i * 0.9) + 0.07 * (R(i * 31 + k, seed) - 0.5)); ring.push([P[i][0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * rr, P[i][1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * rr, P[i][2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * rr]); }
-    rings.push({ c: P[i], t, ring });
+    rings.push({ c: P[i], t, u, v, ring });
   }
   for (let i = 0; i + 1 < n; i++) for (let k = 0; k < sides; k++) { const A = rings[i].ring[k], B = rings[i].ring[(k + 1) % sides], C2 = rings[i + 1].ring[(k + 1) % sides], D = rings[i + 1].ring[k]; const u1 = sub(B, A), v1 = sub(D, A), nn = nrm(cross(u1, v1)); mb.quad(A, B, C2, D, colFn((A[1] + C2[1]) / 2, i, k, nn[1])); if (nn[1] > 0.55) (rings.ups = rings.ups || []).push([(A[0] + B[0] + C2[0] + D[0]) / 4, (A[1] + B[1] + C2[1] + D[1]) / 4, (A[2] + B[2] + C2[2] + D[2]) / 4]); }
   const e = rings[n - 1]; for (let k = 0; k < sides; k++) mb.tri(e.c, e.ring[k], e.ring[(k + 1) % sides], capCol);
   return rings;
+}
+// the face of a spire: big flat slabs of rock set round the core at slight angles, some sticking out like pillars, some
+// turned on the slant, with gaps between them that show the dark core as cracks and chimneys. Grass or snow on the slab
+// tops, ivy patches on the faces (ice crystals in the cold) and now and then an old wooden scaffold bolted on.
+function slabSkin(mb, dmb, rings, r0, o) {
+  const { R, seed } = o, n = rings.length, step = 2, C = h => hex(h), d3 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const ivy = ['#3f7a32', '#4f8a3a', '#5e9a44', '#46803a'].map(C), ice = [0.8, 0.92, 1, 0.85], wood = C('#6a3a2a');
+  let reach = 0;
+  for (let i = 1; i + 1 < n; i += step) {
+    const g = rings[i], r = r0[i], h0 = d3(rings[Math.min(n - 1, i + step)].c, g.c) || 30, N = Math.max(4, Math.min(10, Math.round(6.2832 * r / 62)));
+    for (let k = 0; k < N; k++) {
+      const q = i * 31 + k, a = (k + R(q, seed) * 0.3) / N * 6.2832 + i * 0.4;
+      if (R(q, seed + 1) < 0.08) continue; // a gap: a dark chimney up the rock
+      const ca = Math.cos(a), sa = Math.sin(a), oD = [g.u[0] * ca + g.v[0] * sa, g.u[1] * ca + g.v[1] * sa, g.u[2] * ca + g.v[2] * sa];
+      const tg = [-g.u[0] * sa + g.v[0] * ca, -g.u[1] * sa + g.v[1] * ca, -g.u[2] * sa + g.v[2] * ca], t = g.t;
+      const w = 6.2832 * r / N * (0.9 + R(q, seed + 2) * 0.22), h = h0 * (1.3 + R(q, seed + 3) * 1.4), d = r * (0.22 + R(q, seed + 4) * 0.34);
+      const cr = r * 0.78 + d * 0.2 + (R(q, seed + 5) - 0.5) * 0.24 * r, off = (h - h0) * 0.5;
+      const ctr = [g.c[0] + oD[0] * cr + t[0] * off, g.c[1] + oD[1] * cr + t[1] * off, g.c[2] + oD[2] * cr + t[2] * off];
+      if (o.avoid && o.avoid(ctr, w, h)) continue;
+      // big upright blocks, stepping in and out; now and then one turned 45 degrees like a wedge
+      const tw = R(q, seed + 6) < 0.05 ? (R(q, seed + 7) < 0.5 ? -0.785 : 0.785) : (R(q, seed + 7) - 0.5) * 0.05, ln = (R(q, seed + 8) - 0.5) * 0.05;
+      const c1 = Math.cos(tw), s1 = Math.sin(tw), ex = tg.map((x, j) => x * c1 + t[j] * s1), ey1 = tg.map((x, j) => -x * s1 + t[j] * c1);
+      const c2 = Math.cos(ln), s2 = Math.sin(ln), ey = ey1.map((x, j) => x * c2 + oD[j] * s2), ez = ey1.map((x, j) => -x * s2 + oD[j] * c2);
+      if (ctr[1] + Math.abs(ey[1]) * h * 0.5 + Math.abs(ex[1]) * w * 0.5 > o.topY - 3) continue; // keep the summit clear
+      const A = [...ex, ...ey, ...ez], up = ey[1] > 0.7;
+      let col = R(q, seed + 9) < 0.12 ? o.band : o.rock; col = shadeC(col, 0.84 + R(q, seed + 10) * 0.2); col = [col[0], col[1], col[2], 0.991]; // painted with the speckled rock texture
+      mb.push(ctr, A); dmb.push(ctr, A);
+      mb.box(-w / 2, -h / 2, -d / 2, w / 2, h / 2, d / 2, col);
+      if (up && R(q, seed + 11) < 0.65) mb.box(-w / 2 + 0.4, h / 2, -d / 2 + 0.4, w / 2 - 0.4, h / 2 + 1.1, d / 2 - 0.4, shadeC(o.top, 0.92 + R(q, seed + 12) * 0.1)); // grass or snow on top
+      if (!o.cold && R(q, seed + 13) < 0.24) { const m = 3 + Math.floor(R(q, seed + 14) * 5); for (let j = 0; j < m; j++) { const px = (R(q + j, seed + 15) - 0.5) * w * 0.8, py = (R(q + j, seed + 16) - 0.3) * h * 0.6, sz = 2.5 + R(q + j, seed + 17) * 4, z = d / 2 + 0.08; dmb.quad([px - sz, py, z], [px, py - sz, z], [px + sz, py, z], [px, py + sz, z], ivy[(q + j) % 4]); } } // ivy patches
+      if (o.cold && up && R(q, seed + 18) < 0.3) for (let j = 0; j < 2 + Math.floor(R(q, seed + 19) * 3); j++) { const sz = 2 + R(q + j, seed + 20) * 4; dmb.push([(R(q + j, seed + 21) - 0.5) * w * 0.8, h / 2 + sz * 0.6, (R(q + j, seed + 22) - 0.2) * d * 0.6], M4.mul3(M4.rotZ(0.785 + R(q + j, seed + 23) * 0.4), M4.rotX(0.62))); dmb.box(-sz, -sz, -sz, sz, sz, sz, ice, false, true); dmb.pop(); } // ice crystals
+      if (up && o.woodLeft > 0 && R(q, seed + 24) < 0.06) { o.woodLeft--; const z = d / 2 + 1.4, hh = Math.min(h * 0.35, 18); for (const x of [-w * 0.3, w * 0.3]) dmb.box(x - 0.7, -hh, z - 0.7, x + 0.7, hh, z + 0.7, wood); dmb.box(-w * 0.36, hh * 0.4 - 0.6, z - 0.6, w * 0.36, hh * 0.4 + 0.6, z + 0.6, shadeC(wood, 1.1)); dmb.push([0, -hh * 0.2, z], M4.rotZ(Math.atan2(hh * 1.2, w * 0.6))); dmb.box(-w * 0.34, -0.5, -0.5, w * 0.34, 0.5, 0.5, shadeC(wood, 0.9)); dmb.pop(); } // an old wooden scaffold
+      mb.pop(); dmb.pop();
+      reach = Math.max(reach, (ctr[0] - o.cx) * o.dx + (ctr[2] - o.cz) * o.dz + Math.max(w, h, d) * 0.5);
+    }
+  }
+  return reach;
 }
 
 // ---------- building them ----------
@@ -324,7 +361,7 @@ function buildLand(gl, st, T, I, idx) {
   } else if (I.kind === 'cloudspire' && I.shape) {
     // the spire's own shape, the cool place stuck on its side, elevators that keep clear of the rock, and its top
     const px = -dz, pz = dx, base = gAt(cx, cz) - 18, W = q => [cx + px * q[0] + dx * q[2], q[1], cz + pz * q[0] + dz * q[2]];
-    const PR = SPIRE_ROCK[I.pal || 0], cold = LAND_GROUP[T.theme] === 'cold', F = spireForm(I, base), rockC = C(PR.rock), bandC = C(PR.band), topC = C(cold ? '#eef2f6' : PR.top), capC = topC;
+    const PR = SPIRE_ROCK[I.pal || 0], cold = LAND_GROUP[T.theme] === 'cold', F = spireForm(I, base), rockC = cold ? mixC(C(PR.rock), C('#cfdde9'), 0.5) : C(PR.rock), bandC = cold ? mixC(C(PR.band), C('#b8cad9'), 0.5) : C(PR.band), topC = C(cold ? '#eef2f6' : PR.top), capC = topC;
     const colFn = (y, i, k, ny = 0) => {
       if (ny > 0.35 && R(i * 13 + k, 91) < 0.75) return shadeC(topC, 0.9 + R(i, k + 3) * 0.12); // moss, grass or snow on ledges and anything facing up
       let c = Math.floor((y + R(k >> 2, 92) * PR.bandH * 0.4) / PR.bandH) % 2 ? bandC : rockC; // layers, slightly wavy
@@ -333,7 +370,8 @@ function buildLand(gl, st, T, I, idx) {
       if (y > I.H * 0.82 && (cold || PR.name === 'slate') && R(i + k * 3, 95) < 0.35) c = mixC(c, hex('#eef2f6'), 0.6); // snow dusting up high
       return shadeC(c, 0.82 + R(i * 7 + k, 77) * 0.14 + Math.min(0.1, (y - base) / I.H * 0.12));
     };
-    const ringsOf = F.tubes.map((tb, q) => rockTube(mb, W, tb, colFn, R, q * 1.7 + idx, capC));
+    const coreFn = (y, i, k, ny = 0) => ny > 0.35 && R(i * 13 + k, 91) < 0.6 ? shadeC(topC, 0.85) : shadeC(rockC, 0.5 + R(i * 7 + k, 78) * 0.12); // the rock deep in the cracks
+    const ringsOf = F.tubes.map((tb, q) => rockTube(mb, W, { ...tb, r: tb.r.map(x => x * 0.8) }, coreFn, R, q * 1.7 + idx, capC));
     // little wind-bent pines, bushes and loose boulders on the ledges, so the rock looks lived on
     { let n = 0; for (const rs of ringsOf) for (const [q, p] of (rs.ups || []).entries()) { if (n > 26 || R(q, 96 + n) > 0.45) continue; n++;
       const sc = 1.2 + R(q, 97) * 1.6, kind = cold ? 2 : Math.floor(R(q, 98) * 3);
@@ -350,8 +388,11 @@ function buildLand(gl, st, T, I, idx) {
     buildPlace(mb, dmb, I.place, L, Wd, s, R, I.place === 'hangout');
     mb.pop(); dmb.reset();
     for (const sd of [-1, 1]) dmb.caps(W([ca + sd * WW * 0.35, deckY - 1, cb + rIn + LW * 0.75]), W([ca + sd * WW * 0.3, deckY - 26, cb + rIn - 4]), 1.1, 1.4, 6, shadeC(rockC, 0.7)); // braces under the deck
+    // the slab face, leaving a hollow in the rock where the cool place sits
+    const slabReach = F.tubes.map((tb, q) => slabSkin(mb, dmb, ringsOf[q], tb.r, { R, seed: 300 + q * 40 + idx * 7, rock: rockC, band: bandC, top: topC, cold, topY: F.S.y, cx, cz, dx, dz, woodLeft: 8,
+      avoid: (p, w, h) => Math.abs(p[1] - (deckY + 10)) < 24 + h * 0.5 && Math.hypot(p[0] - d0[0], p[2] - d0[2]) < 40 + w * 0.5 })).reduce((a, b) => Math.max(a, b), 0);
     // how far out the rock reaches anywhere: every lift rises in a clear column past that
-    let reach = 0; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) reach = Math.max(reach, (v[0] - cx) * dx + (v[2] - cz) * dz);
+    let reach = slabReach; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) reach = Math.max(reach, (v[0] - cx) * dx + (v[2] - cz) * dz);
     const bOut = Math.max(reach + 30, I.LR * 0.55 + 20), col = (y, side = 0) => W([ca + side, y, bOut]);
     const pb = col(0); pb[1] = gAt(pb[0], pb[2]) + 0.3;
     for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, pb[1] - 3, pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76'), true, true);
