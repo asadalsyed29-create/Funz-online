@@ -693,7 +693,7 @@ class Game {
     }
     this.stat('items');
     // creatures (each one is a little animated rig)
-    G.mat(1, 0.35, 0.45);
+    if (window.NAUTIC_NX) { G.mat(2, 0.5, 0.22); if (G.flat) G.flat(0); } else G.mat(1, 0.35, 0.45);
     for (const cr of this.creatures) {
       if (cr.vis === false || !vis(cr.p[0], cr.p[2], 90, 3)) continue;
       const C = CREATURES[cr.type]; if (!C) continue; const hopH = C.hop ? Math.abs(Math.sin(cr.hop)) : 0;
@@ -701,6 +701,7 @@ class Game {
       drawRig(G, this.creatureFor(cr.type), M4.model(cr.p, M4.rotY(-cr.yaw), C.size || 1), st, vis(cr.p[0], cr.p[2], 26));
     }
     if (!this.under && o.dark < 0.5) for (const b of this.birds) { const t = this.wt || 0, a = t * 0.25 + b.f * 2.1 + b.k * 0.18, R = 40 + b.f * 15; const p = [this.birdCenter[0] + Math.cos(a + b.f) * R + b.k * 1.5, 45 + b.f * 8 + Math.sin(t + b.k) * 2, this.birdCenter[1] + Math.sin(a + b.f) * R]; drawRig(G, this.creatureFor('bird'), M4.model(p, M4.mul3(M4.rotY(-a - Math.PI / 2), M4.rotX(Math.sin(t * 0.8 + b.k) * 0.15)), 1.6), { t, walk: 0, mv: 0, blink: 1, hop: 0, seed: b.k * 1.7, flap: Math.sin(t * 0.5 + b.k) > 0.3 ? 3 : 12 }, false); }
+    if (window.NAUTIC_NX && G.flat) G.flat(1);
     if (o.chase) o.chase.draw(G, t, me);
     if (this.park && vis(PARK.x, PARK.z, far + 80)) this.park.draw(G, t, me);
     if (this.sky && !this.under) this.sky.draw(G, t, me);
@@ -731,7 +732,7 @@ class Game {
       G.ball(M, sk, A, B, 1, 0.045);
       const h = this.hatFor(p.hat), near = p === me && Math.hypot(c.eye[0] - bp[0], c.eye[1] - bp[1], c.eye[2] - bp[2]) < 1.7;
       if (p.gadget && p.gadget !== 'none' && GADGETS[p.gadget]) { G.mat(1, 0.35, 0.6); const gm = this.gadgetFor(p.gadget), bob = p.gadget === 'balloon' ? Math.sin(t * 2) * 0.06 : 0, GM = M4.model([bp[0], bp[1] + bob, bp[2]], HR, r / 0.45); G.draw(gm, GM); G.outline(gm, GM, 0.014); }
-      if (h && !near) { G.mat(1, 0.35, 0.7); const HM = M4.model(bp, HR, r / 0.45); G.draw(h, HM); G.outline(h, HM, 0.016); }
+      if (h && !near) { const nx = window.NAUTIC_NX && G.flat; if (nx) { G.mat(2, 0.4, 0.55); G.flat(0); } else G.mat(1, 0.35, 0.7); const HM = M4.model(bp, HR, r / 0.45); G.draw(h, HM); G.outline(h, HM, 0.016); if (nx) G.flat(1); }
       if (og.length) {
         G.mat(1, 0.35, 0.6); const st = { t: t + 1, walk: p._walk, mv: p._mv, blink: (t * 0.37) % 4 < 0.13 ? 0.1 : 1, hop: 0, seed: 1, flap: 12 };
         if (og.includes('wings')) { const fl = p._air ? Math.sin(t * 13) * 0.7 - 0.2 : Math.sin(t * 2.5) * 0.15 + 0.35; for (const sd of [-1, 1]) { const wm = this.rigFor('wing' + sd, gl => wingsModel(gl, sd)), WM = M4.mul(M4.model(bp, HR, r / 0.45), M4.model([-0.1, 0.12, sd * 0.36], M4.rotX(-sd * fl))); G.draw(wm, WM, 1, null, 0.25); G.outline(wm, WM, 0.012); } }
@@ -791,7 +792,7 @@ class Game {
     for (const p of players) { if (p.hideLabel) continue; const s = this.project(p.p[0], p.p[1] + (p.r || 0.45) + 0.6 + (p.hat && p.hat !== 'none' ? 0.4 : 0), p.p[2]); if (s && s[2] < 70) labels.push([s, p]); }
     labels.sort((a, b) => b[0][2] - a[0][2]);
     for (const [s, p] of labels) this.label(g, s[0], s[1], p, o.now, s[2]);
-    const sign = (x, y, z, text, col, maxD = 50) => { const s = this.project(x, y, z); if (!s || s[2] > maxD) return; g.font = '700 13px system-ui'; const w = g.measureText(text).width + 18; g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); g.fillStyle = 'rgba(10,16,34,.72)'; this.rr(g, s[0] - w / 2, s[1] - 12, w, 22, 8); g.fill(); g.fillStyle = col; g.fillText(text, s[0], s[1] + 4); g.globalAlpha = 1; };
+    const sign = (x, y, z, text, col, maxD = 50) => { const s = this.project(x, y, z); if (!s || s[2] > maxD) return; if (window.NAUTIC_NX) { g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); this.nxSign(g, s[0], s[1], text, col); g.globalAlpha = 1; return; } g.font = '700 13px system-ui'; const w = g.measureText(text).width + 18; g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); g.fillStyle = 'rgba(10,16,34,.72)'; this.rr(g, s[0] - w / 2, s[1] - 12, w, 22, 8); g.fill(); g.fillStyle = col; g.fillText(text, s[0], s[1] + 4); g.globalAlpha = 1; };
     if (!this.cave) {
       for (const s of this.landmarks) { if (s.signs) for (const sg of s.signs) sign(sg.p[0], sg.p[1], sg.p[2], sg.t, '#5ff0e0', s.station ? 160 : 60); }
       for (const s of this.St.list.values()) if (s && s.label) sign(s.x, s.y + (s.type === 'cave' ? 9 : 12), s.z, s.label, '#ffd27a', 70);
@@ -816,6 +817,7 @@ class Game {
   // a strip at the top: turn until a marker is in the middle and you're heading straight for it
   drawCompass(g, me) {
     if (this.cave || this.realm) return;
+    if (window.NAUTIC_NX) return this.nxCompass(g, me);
     const W = Math.min(380, this.w * 0.4), cx = this.w / 2, y = 8 + (this.safeTop || 0), H = 30, f = this.forward();
     g.fillStyle = 'rgba(10,16,34,.55)'; this.rr(g, cx - W / 2, y, W, H, 12); g.fill();
     g.save(); this.rr(g, cx - W / 2, y, W, H, 12); g.clip();
@@ -869,6 +871,7 @@ class Game {
     G.depthWrite(true); G.blend(false);
   }
   label(g, x, y, p, now, dist) {
+    if (window.NAUTIC_NX) return this.nxLabel(g, x, y, p, now, dist);
     const sc = Math.max(0.7, Math.min(1.1, 14 / dist)); g.save(); g.translate(x, y); g.scale(sc, sc);
     if (p.badge) { g.font = '800 11px system-ui'; const bw = g.measureText(p.badge.t).width + 14; g.fillStyle = p.badge.c; this.rr(g, -bw / 2, -30, bw, 17, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(p.badge.t, 0, -18); }
     g.font = '600 12px system-ui'; const tag = p.name, sw = p.admin ? 14 : 0, w = g.measureText(tag).width + 26 + sw;
@@ -885,6 +888,91 @@ class Game {
   }
   wrap(g, text, max) { const words = text.split(/\s+/), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 4); }
   rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+  // ---------- the reworked look (owner beta): ink-outlined signs, tags, compass and map ring ----------
+  nxFont(w, px) { return w + ' ' + px + 'px Fredoka, system-ui'; }
+  nxText(g, t, x, y, col, px, used) { // outlined text; skips a label that would sit on top of another one
+    g.font = this.nxFont(600, px); const w = g.measureText(t).width;
+    if (used) { const b = [x - w / 2 - 2, y - px, x + w / 2 + 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); }
+    g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = '#0d1526'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); return true;
+  }
+  nxPill(g, x, y, w, h, fill) {
+    const r = h / 2; g.fillStyle = 'rgba(8,12,26,.55)'; this.rr(g, x, y + 2.5, w, h, r); g.fill();
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, fill ? fill[0] : '#2c4372'); gr.addColorStop(1, fill ? fill[1] : '#18264a');
+    g.fillStyle = gr; this.rr(g, x, y, w, h, r); g.fill(); g.lineWidth = 2; g.strokeStyle = '#0d1526'; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + r, y + 2); g.lineTo(x + w - r, y + 2); g.stroke();
+  }
+  nxPin(g, x, y, col, r) {
+    g.beginPath(); g.arc(x, y, r + 1.6, 0, 7); g.fillStyle = '#0d1526'; g.fill();
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill();
+    g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, 7); g.fillStyle = 'rgba(255,255,255,.6)'; g.fill();
+  }
+  nxSign(g, x, y, text, col) {
+    g.font = this.nxFont(600, 13); const w = g.measureText(text).width + 30;
+    this.nxPill(g, x - w / 2, y - 12, w, 23); this.nxPin(g, x - w / 2 + 12, y - 0.5, col, 4);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(text, x + 6, y + 4);
+  }
+  nxLabel(g, x, y, p, now, dist) {
+    const sc = Math.max(0.7, Math.min(1.1, 14 / dist)); g.save(); g.translate(x, y); g.scale(sc, sc); g.textAlign = 'center';
+    if (p.badge) { g.font = this.nxFont(700, 11); const bw = g.measureText(p.badge.t).width + 16; this.nxPill(g, -bw / 2, -32, bw, 18, [p.badge.c, p.badge.c]); g.fillStyle = '#fff'; g.fillText(p.badge.t, 0, -19); }
+    g.font = this.nxFont(600, 13); const tag = p.name, sw = p.admin ? 15 : 0, w = g.measureText(tag).width + 28 + sw;
+    this.nxPill(g, -w / 2, -10, w, 20, p.admin ? ['#8a5a10', '#4a2e06'] : null);
+    g.fillStyle = p.admin ? '#ffd86a' : '#fff'; g.fillText(tag, -7 + sw / 2, 4.5);
+    if (sw) { drawStar(g, -w / 2 + 12, 0, 6.5, '#0d1526'); drawStar(g, -w / 2 + 12, 0, 5, '#ffd23f'); }
+    drawDeviceIcon(g, p.devType, w / 2 - 11, 0, p.admin ? '#ffd86a' : 'rgba(255,255,255,.85)');
+    if (p.say && now - p.sayAt < 6000) {
+      g.font = this.nxFont(500, 13); const lines = this.wrap(g, p.say, 180), lh = 16, bw = Math.min(198, Math.max(...lines.map(l => g.measureText(l).width)) + 20), bh = lines.length * lh + 11, by = -17 - bh;
+      const bub = () => { this.rr(g, -bw / 2, by, bw, bh, 11); g.moveTo(-6, by + bh); g.lineTo(0, by + bh + 7); g.lineTo(6, by + bh); };
+      g.fillStyle = 'rgba(8,12,26,.45)'; g.save(); g.translate(0, 2.5); g.beginPath(); bub(); g.fill(); g.restore();
+      g.beginPath(); bub(); g.fillStyle = '#fffdf6'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0d1526'; g.stroke();
+      g.beginPath(); g.moveTo(-5.2, by + bh - 1.2); g.lineTo(5.2, by + bh - 1.2); g.strokeStyle = '#fffdf6'; g.lineWidth = 2.2; g.stroke();
+      g.fillStyle = '#1b2236'; lines.forEach((l, i) => g.fillText(l, 0, by + 18 + i * lh));
+    }
+    if (p.emote && now - p.emoteAt < 2500) { const t = (now - p.emoteAt) / 2500; g.globalAlpha = 1 - t * t; const im = emoteImg(p.emote); if (im.complete && im.naturalWidth) g.drawImage(im, -16, -62 - t * 26 - (p.say && now - p.sayAt < 6000 ? 42 : 0), 32, 32); g.globalAlpha = 1; }
+    g.restore();
+  }
+  nxBezel(g, cx, cy, R, rot) {
+    g.save(); g.lineWidth = 7; g.strokeStyle = '#0d1526'; g.beginPath(); g.arc(cx, cy, R + 1.5, 0, 7); g.stroke();
+    const gr = g.createLinearGradient(0, cy - R, 0, cy + R); gr.addColorStop(0, '#5a78b8'); gr.addColorStop(1, '#22345e');
+    g.lineWidth = 4; g.strokeStyle = gr; g.beginPath(); g.arc(cx, cy, R + 1.5, 0, 7); g.stroke();
+    g.lineWidth = 1.5; g.strokeStyle = '#0d1526'; g.beginPath(); g.arc(cx, cy, R - 1, 0, 7); g.stroke();
+    // N on the ring turns with the map
+    const a = rot - Math.PI / 2, nx = cx + Math.cos(a) * (R + 1.5), ny = cy + Math.sin(a) * (R + 1.5);
+    g.beginPath(); g.arc(nx, ny, 8.5, 0, 7); g.fillStyle = '#0d1526'; g.fill(); g.beginPath(); g.arc(nx, ny, 7, 0, 7); g.fillStyle = '#ff5a5a'; g.fill();
+    g.font = this.nxFont(700, 10); g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('N', nx, ny + 3.6); g.restore();
+  }
+  nxCompass(g, me) {
+    const W = Math.min(400, this.w * 0.42), cx = this.w / 2, y = 8 + (this.safeTop || 0), H = 32, f = this.forward();
+    this.nxPill(g, cx - W / 2, y, W, H);
+    g.save(); this.rr(g, cx - W / 2 + 2, y + 2, W - 4, H - 4, H / 2 - 2); g.clip();
+    const bearing = (dx, dz) => Math.atan2(f[0] * dz - f[1] * dx, f[0] * dx + f[1] * dz);
+    const X = a => cx + a / (Math.PI * 0.5) * (W / 2 - 16);
+    const fwdA = Math.atan2(f[1], f[0]);
+    for (let d = 0; d < 360; d += 15) { // ticks every 15 degrees
+      const wa = d * Math.PI / 180 - Math.PI / 2, a = bearing(Math.cos(wa), Math.sin(wa)); if (Math.abs(a) > Math.PI * 0.5) continue;
+      const big = d % 45 === 0; g.fillStyle = big ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.22)'; g.fillRect(X(a) - 0.75, y + H - (big ? 9 : 6), 1.5, big ? 7 : 4);
+    }
+    g.textAlign = 'center';
+    for (const [n, dx, dz] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]]) {
+      const a = bearing(dx, dz); if (Math.abs(a) > Math.PI * 0.5) continue;
+      g.font = this.nxFont(700, 12); g.fillStyle = n === 'N' ? '#ff7a7a' : 'rgba(255,255,255,.6)'; g.fillText(n, X(a), y + 13);
+    }
+    const used = [], marks = [];
+    const mark = (tx, tz, col, name) => { const dx = tx - me.p[0], dz = tz - me.p[2], d = Math.hypot(dx, dz); if (d < 12) return; marks.push({ a: bearing(dx, dz), col, txt: name + ' ' + (d < 1000 ? Math.round(d / 5) * 5 + 'm' : (d / 1000).toFixed(1) + 'km'), d }); };
+    const known = this.known || new Set(), near = this.places(me.p[0], me.p[2], 900).map(q => ({ ...q, d: Math.hypot(q.x - me.p[0], q.z - me.p[2]) })).filter(q => q.d > 15 && Math.abs(bearing(q.x - me.p[0], q.z - me.p[2])) < Math.PI * 0.45).sort((a, b) => a.d - b.d).slice(0, 3);
+    if (this.waypoint) mark(this.waypoint.x, this.waypoint.z, '#ffe14a', 'Waypoint');
+    if (!this.region) { mark(0, 0, '#ffc45a', 'Plaza'); mark(STATION.x, STATION.z, '#5ff0e0', 'Station'); }
+    for (const q of near) mark(q.x, q.z, known.has(q.key) || q.always ? q.col : '#c8ccd8', known.has(q.key) || q.always ? q.name : '?');
+    for (const m of marks) { // the nearest names win when labels would overlap
+      const off = Math.abs(m.a) > Math.PI * 0.5, x = off ? cx + Math.sign(m.a) * (W / 2 - 16) : X(m.a);
+      if (off) { const s = Math.sign(m.a); g.beginPath(); g.moveTo(x + s * 8, y + 11); g.lineTo(x - s * 5, y + 4); g.lineTo(x - s * 5, y + 18); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#0d1526'; g.stroke(); g.fillStyle = m.col; g.fill(); }
+      else this.nxPin(g, x, y + 11, m.col, 4.5);
+      this.nxText(g, m.txt, Math.max(cx - W / 2 + 40, Math.min(cx + W / 2 - 40, x)), y + 28, m.col, 10, used);
+    }
+    g.restore();
+    // the way you're facing
+    g.beginPath(); g.moveTo(cx - 6, y - 1); g.lineTo(cx + 6, y - 1); g.lineTo(cx, y + 7); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#0d1526'; g.stroke(); g.fillStyle = '#ffd23f'; g.fill();
+  }
   // minimap: turns with the camera (up is the way you're looking) and redraws a few rows each frame
   drawMinimap(g, players, me) {
     this.lastPlayers = players; this.lastMe = me;
@@ -914,13 +1002,15 @@ class Game {
     for (const p of players) { if (p === me) continue; g.fillStyle = p.color; g.strokeStyle = '#0a1124'; g.lineWidth = 1; g.beginPath(); g.arc((p.p[0] - me.p[0]) * sc, (p.p[2] - me.p[2]) * sc, 3, 0, 7); g.fill(); g.stroke(); }
     g.restore();
     // you: an arrow in the middle that always points up
-    g.fillStyle = '#fff'; g.strokeStyle = '#0a1124'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx, cy + 2); g.lineTo(cx - 5, cy + 5); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, size / 2, 0, 7); g.stroke();
+    if (window.NAUTIC_NX) { g.save(); g.translate(cx, cy); g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 6.5); g.lineTo(0, 3); g.lineTo(-6.5, 6.5); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#0d1526'; g.stroke(); g.fillStyle = '#ffd23f'; g.fill(); g.restore(); } else {
+    g.fillStyle = '#fff'; g.strokeStyle = '#0a1124'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx, cy + 2); g.lineTo(cx - 5, cy + 5); g.closePath(); g.fill(); g.stroke(); }
+    if (window.NAUTIC_NX) this.nxBezel(g, cx, cy, size / 2, rot); else { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, size / 2, 0, 7); g.stroke(); }
     // dots for the station and the plaza (they slide around the edge when far away)
-    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const cr = Math.cos(rot), sr = Math.sin(rot), used = [];
     const mark = (tx, tz, col, txt) => {
       const wx = (tx - me.p[0]) * sc, wz = (tz - me.p[2]) * sc; let px = wx * cr - wz * sr, py = wx * sr + wz * cr; const d = Math.hypot(px, py), lim = size / 2 - 6;
       if (d > lim) { px *= lim / d; py *= lim / d; }
+      if (window.NAUTIC_NX) { this.nxPin(g, cx + px, cy + py, col, 4.5); if (txt) this.nxText(g, txt, Math.max(x + 22, Math.min(x + size - 22, cx + px)), cy + py + (py > size / 2 - 22 ? -9 : 15), col, 10, used); return; }
       g.fillStyle = col; g.beginPath(); g.arc(cx + px, cy + py, 4.5, 0, 7); g.fill(); g.strokeStyle = '#0a1124'; g.lineWidth = 1.5; g.stroke();
       if (txt) { g.font = '700 10px system-ui'; g.textAlign = 'center'; g.fillStyle = col; g.fillText(txt, Math.max(x + 18, Math.min(x + size - 18, cx + px)), cy + py + (py > size / 2 - 22 ? -8 : 14)); }
     };

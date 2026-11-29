@@ -106,16 +106,19 @@ void main(){
   if(uOutline>0.0){gl_FragColor=vec4(mix(uOutCol,uFog,f),1.0);return;}
   vec3 n=normalize(vN);
 #ifdef FLAT
-  if(uFlat>0.5){vec3 fn=normalize(cross(dFdx(vR),dFdy(vR)));if(dot(fn,vR)>0.0)fn=-fn;n=fn;} // clean low-poly: every face lit flat
+  if(uFlat>0.5&&abs(vC.a-0.998)>0.0008){vec3 fn=normalize(cross(dFdx(vR),dFdy(vR)));if(dot(fn,vR)>0.0)fn=-fn;n=fn;} // clean low-poly: every face lit flat
 #endif
   float d=max(dot(n,uSun),0.0);
-  if(uToon>0.5)d=smoothstep(0.02,0.12,d)*0.55+smoothstep(0.48,0.6,d)*0.45;
+  float fw=dot(n,uSun);
+  if(uToon>1.5)d=pow(clamp(fw*0.62+0.38,0.0,1.0),1.6); // soft fur light: wraps round the body
+  else if(uToon>0.5)d=smoothstep(0.02,0.12,d)*0.55+smoothstep(0.48,0.6,d)*0.45;
   vec3 light=mix(uGround,uSky,n.y*0.5+0.5)+uSunC*d;
+  if(uToon>1.5){light*=0.82+0.18*smoothstep(-0.6,0.5,n.y);light+=uSunC*vec3(0.16,0.07,0.03)*(1.0-abs(fw))*step(-0.35,fw);} // darker belly, warm glow where light meets shade
   for(int i=0;i<8;i++){float r=uL[i].w;if(r<=0.0)break;vec3 dv=uL[i].xyz-vR;{float k=max(0.0,1.0-length(dv)/r);light+=uLC[i]*k*k*(0.35+0.65*max(dot(n,normalize(dv)),0.0));}}
   vec3 c=vC.rgb*uTint;vec3 vd=normalize(-vR);
   if(uTex>0.5)c=detail(c,n,length(vR));
   float sp=pow(max(dot(reflect(-uSun,n),vd),0.0),24.0)*uSpec*length(uSunC);
-  float rim=pow(1.0-max(dot(n,vd),0.0),3.0)*uRim;
+  float rim=pow(1.0-max(dot(n,vd),0.0),3.0)*uRim;if(uToon>1.5)rim*=0.45+0.9*max(fw,0.0); // soft fur sheen on the lit side
   float glow=(vC.a<0.99&&vC.a>0.5)?1.0:uGlow;
   c=c*mix(light,vec3(1.15),glow)+sp+rim*(uSky+uSunC*0.4);
   gl_FragColor=vec4(mix(c,uFog,f),(vC.a<0.5?vC.a*2.0:1.0)*uAlpha);}`;
@@ -124,7 +127,7 @@ void main(){
 const BALL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform mat4 uM;uniform vec3 uEye;uniform float uOutline;
 varying vec3 vL;varying vec3 vN;varying vec3 vR;
 void main(){vL=aP;vec4 w=uM*vec4(aP*(1.0+uOutline),1.0);vR=w.xyz-uEye;vN=mat3(uM)*aP;gl_Position=uVP*w;}`;
-const BALL_FS = PREC + `varying vec3 vL;varying vec3 vN;varying vec3 vR;
+let BALL_FS = PREC + `varying vec3 vL;varying vec3 vN;varying vec3 vR;
 uniform vec3 uSun;uniform vec3 uSunC;uniform vec3 uSky;uniform vec3 uGround;uniform vec3 uFog;uniform float uFogD;
 uniform vec3 uA;uniform vec3 uB;uniform float uSkin;uniform float uTime;uniform float uOutline;uniform vec3 uOutCol;uniform float uAlpha;uniform mat3 uR3;
 float h3(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
@@ -193,6 +196,20 @@ void main(){
   c+=sp+rim*(uSky*0.55+uSunC*0.2);
   c=mix(c,col*1.25,glow);
   gl_FragColor=vec4(mix(c,uFog,fog),alpha*uAlpha);}`;
+// the reworked ball (owner beta): softer shadow where it meets the ground, a sharp clear-coat shine, a little paint grain
+if (window.NAUTIC_NX) BALL_FS = BALL_FS.replace(`  float d=max(dot(n,uSun),0.0);float td=smoothstep(0.0,0.12,d)*0.5+smoothstep(0.45,0.6,d)*0.5;
+  vec3 light=mix(uGround,uSky,n.y*0.5+0.5)*1.15+uSunC*td;
+  vec3 c=metal>0.5?col*(0.5+0.65*td*length(uSunC)+0.25*length(uSky)):col*light;
+  float sp=pow(max(dot(reflect(-uSun,n),vd),0.0),42.0)*gloss*(0.25+length(uSunC));
+  float rim=pow(1.0-max(dot(n,vd),0.0),3.0);
+  c+=sp+rim*(uSky*0.55+uSunC*0.2);`, `  float d=max(dot(n,uSun),0.0);float td=smoothstep(0.0,0.16,d)*0.45+smoothstep(0.4,0.62,d)*0.55;
+  float ao=mix(0.6,1.0,smoothstep(-0.9,0.2,n.y));col*=1.0+fbm(p*38.0)*0.09-0.045;
+  vec3 light=(mix(uGround,uSky,n.y*0.5+0.5)*1.1+uSunC*td)*ao;
+  vec3 c=metal>0.5?col*(0.5+0.65*td*length(uSunC)+0.25*length(uSky))*ao:col*light;
+  float rs=max(dot(reflect(-uSun,n),vd),0.0);
+  float sp=pow(rs,90.0)*gloss*2.2*(0.25+length(uSunC))+pow(rs,10.0)*gloss*0.16*length(uSunC);
+  float rim=pow(1.0-max(dot(n,vd),0.0),3.5);vec3 rr=reflect(-vd,n);
+  c+=sp+rim*(uSky*0.6+uSunC*0.15)+smoothstep(0.5,0.72,rr.y)*0.1*gloss*length(uSky)*ao;`);
 
 // Particles: little flat shapes that always face the camera.
 const PART_VS = `attribute vec3 aP;attribute vec3 aO;attribute vec4 aC;attribute float aS;

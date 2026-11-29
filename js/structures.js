@@ -104,8 +104,9 @@ function buildLandmarks(gl, st) {
     mb.cyl(0, y + 2.4, 0, 0.32, 0.26, 1.3, 8, C(BC.stoneL));
     mb.push([0, y + 3.6, 0]); mb.lathe([[0.25, 0], [1.0, 0.25], [1.1, 0.45], [0.9, 0.45], [0, 0.3]], 12, C(BC.stone), 0); mb.pop();
     mb.ico(0, y + 4.6, 0, 0.6, 1, () => glowC(C('#8ff6ff')));
+    if (window.NAUTIC_NX) fountainNX(mb, y);
     // benches around the fountain, flower planters and lamps further out
-    for (let k = 0; k < 6; k++) {
+    if (window.NAUTIC_NX) plazaPropsNX(mb, H, s, y); else for (let k = 0; k < 6; k++) {
       const a = k / 6 * 6.2832, bx = Math.cos(a) * 9.2, bz = Math.sin(a) * 9.2;
       mb.push([bx, y, bz], M4.rotY(-a + Math.PI / 2));
       H.box(-1.3, 0.45, -0.3, 1.3, 0.6, 0.3, BC.woodL); H.box(-1.3, 0.6, 0.22, 1.3, 1.25, 0.34, BC.wood);
@@ -372,4 +373,196 @@ function buildVolcano(gl, T) {
   s.deco = dmb.build(gl);
   s.lights.push({ p: [V.x, V.lava + 10, V.z], r: 45, c: [0.7, 0.28, 0.08] });
   return s;
+}
+
+// ---------- the reworked plaza props (owner beta) ----------
+// a park bench: wooden slats with gaps, curved cast-iron sides with armrests, little bolts
+function benchNX(mb, H) {
+  const C = hex, iron = C('#2c3142'), ironL = C('#454c63');
+  for (let q = 0; q < 4; q++) { const z0 = -0.3 + q * 0.155; H.box(-1.32, 0.46, z0, 1.32, 0.56, z0 + 0.12, q % 2 ? BC.woodL : '#a8794a'); }
+  for (let q = 0; q < 3; q++) { const y0 = 0.72 + q * 0.17; mb.push([0, y0, 0.3], M4.rotX(-0.18)); mb.bevel(-1.32, 0, -0.05, 1.32, 0.12, 0.05, C(q % 2 ? '#a8794a' : BC.woodL), 0.025); mb.pop(); }
+  for (const sx of [-1.12, 1.12]) {
+    // front leg, back leg running up into the backrest, the seat rail and the armrest
+    mb.box(sx - 0.05, 0, -0.27, sx + 0.05, 0.46, -0.17, iron); mb.ico(sx, 0.02, -0.22, 0.09, 0, () => iron);
+    mb.push([sx, 0, 0.24], M4.rotX(-0.12)); mb.box(-0.05, 0, -0.05, 0.05, 1.28, 0.05, iron); mb.pop();
+    mb.box(sx - 0.05, 0.4, -0.3, sx + 0.05, 0.47, 0.3, ironL);
+    MB.tube(mb, [[sx, 0.46, -0.27], [sx, 0.72, -0.3], [sx, 0.78, -0.12], [sx, 0.74, 0.22]], 0.04, 6, iron);
+    mb.ico(sx, 0.73, -0.31, 0.06, 0, () => ironL);
+    for (const yz of [[0.51, -0.24], [0.51, 0.18], [0.79, 0.27], [1.13, 0.33]]) mb.ico(sx, yz[0], yz[1], 0.025, 0, () => C('#c8ccd8'));
+  }
+}
+// a Victorian lamp post: stepped base, fluted pole, a collar, the lantern with four glowing panes, a little roof and finial
+function lampNX(mb, lx, y, lz) {
+  const C = hex, iron = C('#2c3142'), ironL = C('#4a526c'), glow = glowC(C('#ffe6a0'));
+  mb.cyl(lx, y, lz, 0.42, 0.36, 0.18, 8, iron); mb.cyl(lx, y + 0.18, lz, 0.3, 0.24, 0.3, 8, ironL); mb.cyl(lx, y + 0.48, lz, 0.17, 0.13, 0.5, 8, iron);
+  for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283; mb.cyl(lx + Math.cos(a) * 0.1, y + 0.95, lz + Math.sin(a) * 0.1, 0.035, 0.028, 3.0, 4, q % 2 ? iron : ironL, false); }
+  mb.cyl(lx, y + 0.95, lz, 0.1, 0.08, 3.0, 8, iron, false);
+  mb.tor([lx, y + 1.5, lz], 0.13, 0.035, 10, 5, ironL); mb.tor([lx, y + 3.9, lz], 0.13, 0.04, 10, 5, ironL);
+  mb.cyl(lx, y + 3.95, lz, 0.1, 0.24, 0.2, 8, iron);
+  mb.cyl(lx, y + 4.12, lz, 0.32, 0.32, 0.07, 4, iron, true, 0.785);
+  mb.cyl(lx, y + 4.19, lz, 0.22, 0.3, 0.62, 4, glow, false, 0.785);
+  for (let q = 0; q < 4; q++) { const a = q / 4 * 6.283 + 0.785, r = 0.3; mb.cyl(lx + Math.cos(a) * r * 0.96, y + 4.19, lz + Math.sin(a) * r * 0.96, 0.03, 0.03, 0.64, 4, iron, false); }
+  mb.cyl(lx, y + 4.81, lz, 0.42, 0.42, 0.06, 4, iron, true, 0.785);
+  mb.cyl(lx, y + 4.87, lz, 0.4, 0.06, 0.38, 4, ironL, true, 0.785);
+  mb.ico(lx, y + 5.32, lz, 0.07, 0, () => C('#d8b04a'));
+}
+// a stone planter with a carved rim, dark soil, leafy plants and lots of little flowers
+function planterNX(mb, H, k) {
+  const C = hex;
+  H.box(-1.35, 0, -0.85, 1.35, 0.12, 0.85, BC.stoneD); H.box(-1.25, 0.12, -0.75, 1.25, 0.66, 0.75, BC.stoneL); H.box(-1.36, 0.66, -0.86, 1.36, 0.78, 0.86, BC.stone);
+  for (const sx of [-1, 1]) mb.box(sx * 1.26 - 0.02, 0.24, -0.5, sx * 1.26 + 0.02, 0.54, 0.5, shadeC(C(BC.stoneL), 0.86), true, true);
+  mb.box(-1.2, 0.7, -0.7, 1.2, 0.8, 0.7, C('#4a3424'), true, true);
+  const greens = ['#3f8a4a', '#4f9a52', '#5aa860', '#357a40'], flowers = [['#ff8fb8', '#ff5a8a'], ['#ffd24a', '#ffb020'], ['#cdb4ff', '#9a7aff'], ['#a8d8ff', '#6ab0ff'], ['#ff9a6a', '#ff6a3a'], ['#ffffff', '#e8e0ff']];
+  for (let q = 0; q < 9; q++) { const px = -0.95 + (q % 5) * 0.47 + (q > 4 ? 0.23 : 0), pz = q > 4 ? 0.28 : -0.25; mb.ico(px, 0.86, pz, [0.24, 0.16, 0.24], 0, (u, v) => shadeC(C(greens[(q + k) % 4]), 0.75 + v * 0.3), false, null, (a, b, c) => 0.15 * Math.sin(a * 8 + q)); }
+  for (let f = 0; f < 16; f++) {
+    const [pc, pd] = flowers[(k * 2 + (f % 3)) % 6], fx = -1.0 + (f % 8) * 0.28 + (f > 7 ? 0.14 : 0), fz = f > 7 ? 0.45 : -0.45 + (f % 2) * 0.2, fy = 1.12 + (f % 3) * 0.09;
+    mb.caps([fx, 0.85, fz], [fx, fy, fz], 0.015, 0.015, 3, C('#3f8a4a'));
+    for (let q = 0; q < 5; q++) { const a = q / 5 * 6.283 + f; mb.tri([fx, fy + 0.02, fz], [fx + Math.cos(a) * 0.14, fy - 0.02, fz + Math.sin(a) * 0.14], [fx + Math.cos(a + 0.9) * 0.14, fy - 0.02, fz + Math.sin(a + 0.9) * 0.14], C(q % 2 ? pc : pd), true); }
+    mb.ico(fx, fy + 0.03, fz, 0.035, 0, () => C('#ffd84a'));
+  }
+}
+// every bench, planter and lamp round the plaza is its own design (nothing repeated)
+const BENCHES_NX = [
+  (mb, H) => benchNX(mb, H),
+  (mb, H) => { // a split log on two stumps, bark on the round side, rings on the ends
+    const C = hex, bark = C('#5a3e26'), wood = C('#c89a62');
+    for (const sx of [-0.95, 0.95]) { mb.cyl(sx, 0, 0, 0.3, 0.27, 0.42, 9, bark); mb.cyl(sx, 0.42, 0, 0.27, 0.27, 0.01, 9, wood); }
+    mb.push([0, 0.52, 0], M4.rotZ(Math.PI / 2)); mb.lathe([[0.26, -1.35], [0.27, -1.2], [0.28, 0], [0.27, 1.2], [0.26, 1.35]], 9, bark, 0.1); mb.pop();
+    H.box(-1.36, 0.5, -0.24, 1.36, 0.6, 0.24, '#c89a62');
+    for (const sx of [-1.37, 1.37]) for (const r of [0.08, 0.15, 0.22]) mb.tor([sx, 0.52, 0], r, 0.008, 10, 3, C('#9a7046'));
+  },
+  (mb, H) => { // a carved stone bench with a wooden seat and a scroll at each end
+    const C = hex;
+    for (const sx of [-1.05, 1.05]) { H.box(sx - 0.18, 0, -0.32, sx + 0.18, 0.44, 0.32, BC.stoneL); mb.push([sx, 0.44, -0.2], M4.rotZ(Math.PI / 2)); mb.tor([0, 0, 0], 0.12, 0.05, 10, 5, C(BC.stone)); mb.pop(); }
+    H.box(-1.3, 0.44, -0.34, 1.3, 0.56, 0.34, '#9a6a3e');
+    for (let q = 1; q < 6; q++) mb.box(-1.3 + q * 0.433 - 0.01, 0.56, -0.34, -1.3 + q * 0.433 + 0.01, 0.565, 0.34, C('#6a4528'), true, true);
+  },
+  (mb, H) => { // painted green iron with curly sides and thin slats
+    const C = hex, green = C('#2f6a4a'), greenL = C('#4a9a6a');
+    for (let q = 0; q < 6; q++) H.box(-1.3, 0.47, -0.3 + q * 0.105, 1.3, 0.53, -0.24 + q * 0.105, q % 2 ? '#3f8a5a' : '#357a50');
+    for (let q = 0; q < 5; q++) mb.box(-1.3, 0.68 + q * 0.11, 0.3, 1.3, 0.73 + q * 0.11, 0.34, q % 2 ? greenL : green, true, true);
+    for (const sx of [-1.2, 1.2]) { MB.tube(mb, [[sx, 0, -0.28], [sx, 0.3, -0.25], [sx, 0.5, -0.3], [sx, 0.62, -0.4], [sx, 0.55, -0.48]], 0.035, 5, green); MB.tube(mb, [[sx, 0, 0.28], [sx, 0.5, 0.3], [sx, 1.2, 0.36], [sx, 1.3, 0.28]], 0.035, 5, green);
+      mb.push([sx, 0.25, 0], M4.rotZ(Math.PI / 2)); mb.tor([0, 0, 0], 0.1, 0.02, 10, 4, greenL); mb.pop(); }
+  },
+  (mb, H) => { // a high-backed oak bench with a carved top rail and a little heart cut-out look
+    const C = hex, oak = '#7a5030';
+    H.box(-1.25, 0.44, -0.3, 1.25, 0.56, 0.3, '#a8743e'); H.box(-1.25, 0.56, 0.24, 1.25, 1.45, 0.34, oak);
+    for (let q = 0; q < 9; q++) mb.box(-1.1 + q * 0.275 - 0.012, 0.66, 0.34, -1.1 + q * 0.275 + 0.012, 1.3, 0.35, C('#5a3a20'), true, true);
+    mb.push([0, 1.45, 0.29]); mb.lathe([[0.0, 0], [0.5, 0.0], [0.3, 0.14], [0, 0.2]], 10, C('#a8743e'), 0); mb.pop();
+    for (const sx of [-1.2, 1.2]) { H.box(sx - 0.07, 0, -0.28, sx + 0.07, 0.44, -0.16, oak); H.box(sx - 0.07, 0.56, -0.3, sx + 0.07, 0.82, -0.2, oak); H.box(sx - 0.09, 0.82, -0.34, sx + 0.09, 0.88, 0.32, '#a8743e'); }
+  },
+  (mb, H) => { // a two-seater with a middle armrest and a small brass plaque
+    const C = hex;
+    for (let q = 0; q < 3; q++) H.box(-1.3, 0.46, -0.3 + q * 0.21, 1.3, 0.55, -0.13 + q * 0.21, q === 1 ? '#c08a52' : '#b07a46');
+    for (let q = 0; q < 2; q++) { mb.push([0, 0.76 + q * 0.24, 0.3], M4.rotX(-0.12)); mb.bevel(-1.3, 0, -0.045, 1.3, 0.16, 0.045, C('#b07a46'), 0.03); mb.pop(); }
+    for (const sx of [-1.2, 0, 1.2]) { mb.box(sx - 0.05, 0, -0.26, sx + 0.05, 0.46, -0.18, C('#3a3a44')); mb.box(sx - 0.05, 0, 0.2, sx + 0.05, 1.2, 0.28, C('#3a3a44')); mb.box(sx - 0.06, 0.72, -0.3, sx + 0.06, 0.77, 0.22, C('#3a3a44')); }
+    mb.box(-0.18, 0.86, 0.36, 0.18, 0.96, 0.38, C('#d8b04a'), true, true);
+  },
+];
+const LAMPS_NX = [
+  (mb, x, y, z) => lampNX(mb, x, y, z),
+  (mb, x, y, z) => { // twin arms with two glass globes
+    const C = hex, iron = C('#2c3142');
+    mb.cyl(x, y, z, 0.38, 0.3, 0.3, 8, iron); mb.cyl(x, y + 0.3, z, 0.1, 0.08, 3.9, 8, iron, false);
+    for (const s of [-1, 1]) { MB.tube(mb, [[x, y + 3.7, z], [x + s * 0.4, y + 4.0, z], [x + s * 0.7, y + 3.9, z]], 0.035, 5, iron); mb.cyl(x + s * 0.7, y + 3.78, z, 0.09, 0.12, 0.12, 8, iron); mb.ico(x + s * 0.7, y + 3.62, z, 0.2, 1, () => glowC(C('#fff0c0'))); }
+    mb.ico(x, y + 4.25, z, 0.08, 0, () => C('#d8b04a'));
+  },
+  (mb, x, y, z) => { // a ship's lantern hanging from a rope post, for a sea game
+    const C = hex, wood = C('#6a4a2e'), brass = C('#c89a3a');
+    mb.cyl(x, y, z, 0.2, 0.17, 4.3, 7, wood); mb.box(x - 0.08, y + 4.0, z - 0.08, x + 0.8, y + 4.16, z + 0.08, wood);
+    for (let q = 0; q < 4; q++) mb.tor([x, y + 0.8 + q * 0.12, z], 0.2, 0.03, 10, 4, C('#c8b088'));
+    MB.tube(mb, [[x + 0.72, y + 4.0, z], [x + 0.72, y + 3.7, z]], 0.012, 4, C('#c8b088'));
+    mb.cyl(x + 0.72, y + 3.1, z, 0.17, 0.17, 0.06, 8, brass); mb.cyl(x + 0.72, y + 3.16, z, 0.13, 0.13, 0.36, 8, glowC(C('#ffd890')), false); mb.cyl(x + 0.72, y + 3.52, z, 0.18, 0.06, 0.18, 8, brass); mb.tor([x + 0.72, y + 3.72, z], 0.06, 0.015, 8, 3, brass);
+    for (let q = 0; q < 4; q++) { const a = q / 4 * 6.283; mb.box(x + 0.72 + Math.cos(a) * 0.15 - 0.012, y + 3.16, z + Math.sin(a) * 0.15 - 0.012, x + 0.72 + Math.cos(a) * 0.15 + 0.012, y + 3.52, z + Math.sin(a) * 0.15 + 0.012, brass, true, true); }
+  },
+  (mb, x, y, z) => { // a shepherd's-hook post with a round lantern hanging off the curl
+    const C = hex, iron = C('#30343f');
+    mb.cyl(x, y, z, 0.3, 0.25, 0.25, 7, iron);
+    MB.tube(mb, [[x, y + 0.2, z], [x, y + 3.6, z], [x + 0.1, y + 4.3, z], [x + 0.5, y + 4.5, z], [x + 0.85, y + 4.3, z], [x + 0.85, y + 4.05, z]], 0.06, 6, iron);
+    mb.ico(x + 0.85, y + 3.75, z, 0.24, 1, () => glowC(C('#ffe8b0'))); mb.cyl(x + 0.85, y + 3.92, z, 0.14, 0.05, 0.14, 8, iron);
+  },
+  (mb, x, y, z) => { // three small globes on a stone pillar
+    const C = hex, iron = C('#2c3142');
+    mb.cyl(x, y, z, 0.42, 0.42, 0.25, 6, C(BC.stoneD)); mb.cyl(x, y + 0.25, z, 0.32, 0.3, 1.2, 6, C(BC.stoneL)); mb.cyl(x, y + 1.45, z, 0.4, 0.4, 0.15, 6, C(BC.stone));
+    mb.cyl(x, y + 1.6, z, 0.07, 0.06, 2.3, 6, iron);
+    for (let q = 0; q < 3; q++) { const a = q / 3 * 6.283; MB.tube(mb, [[x, y + 3.5, z], [x + Math.cos(a) * 0.45, y + 3.75, z + Math.sin(a) * 0.45]], 0.03, 4, iron); mb.ico(x + Math.cos(a) * 0.45, y + 3.92, z + Math.sin(a) * 0.45, 0.17, 1, () => glowC(C('#fff4d0'))); }
+    mb.ico(x, y + 4.2, z, 0.2, 1, () => glowC(C('#fff4d0')));
+  },
+  (mb, x, y, z) => { // a glowing teal crystal held in iron claws on a rough rock
+    const C = hex, iron = C('#2c3142');
+    mb.ico(x, y + 0.3, z, [0.6, 0.45, 0.55], 0, (u, v) => shadeC(C('#8a8478'), 0.8 + v * 0.3), false, null, (a, b, c) => 0.15 * Math.sin(a * 5 + c * 3));
+    mb.cyl(x, y + 0.6, z, 0.1, 0.08, 2.9, 6, iron);
+    for (let q = 0; q < 4; q++) { const a = q / 4 * 6.283; MB.tube(mb, [[x, y + 3.4, z], [x + Math.cos(a) * 0.3, y + 3.6, z + Math.sin(a) * 0.3], [x + Math.cos(a) * 0.18, y + 4.3, z + Math.sin(a) * 0.18]], 0.03, 4, iron); }
+    mb.push([x, y + 3.55, z]); mb.lathe([[0, 0], [0.2, 0.25], [0.22, 0.6], [0, 1.0]], 6, glowC(C('#6ff2d6')), 0); mb.pop();
+  },
+];
+const PLANTERS_NX = [
+  (mb, H, k) => planterNX(mb, H, k),
+  (mb, H) => { // three terracotta pots of different sizes with herbs
+    const C = hex, clay = C('#c0643a'), soil = C('#4a3424');
+    [[-0.7, 0.45, 0.35], [0.35, 0.6, -0.15], [0.9, 0.35, 0.5]].forEach(([px, r, pz], q) => {
+      mb.push([px, 0, pz]); mb.lathe([[r * 0.7, 0], [r * 0.95, r * 1.3], [r * 1.08, r * 1.32], [r * 1.08, r * 1.5], [r * 0.95, r * 1.5]], 14, (t, ph, kk) => kk >= 2 ? shadeC(clay, 1.08) : clay, 0.15); mb.pop();
+      mb.cyl(px, r * 1.42, pz, r * 0.95, r * 0.95, 0.02, 12, soil);
+      for (let f = 0; f < 7; f++) { const a = f * 2.4 + q, d = r * 0.5 * (f % 3) / 2; mb.ico(px + Math.cos(a) * d, r * 1.5 + 0.12 + (f % 2) * 0.08, pz + Math.sin(a) * d, 0.12 + (f % 3) * 0.03, 0, () => C(['#5a9a4a', '#6aaa52', '#4a8a42'][(f + q) % 3])); }
+    });
+  },
+  (mb, H) => { // a six-sided wooden planter with tall feathery grasses
+    const C = hex;
+    for (let q = 0; q < 6; q++) { const a0 = q / 6 * 6.283, a1 = (q + 1) / 6 * 6.283, r = 1.0; mb.push([0, 0, 0], M4.rotY(-(a0 + a1) / 2)); mb.bevel(0.78, 0, -0.5, 0.98, 0.65, 0.5, C(q % 2 ? '#9a6a3e' : '#8a5d38'), 0.03); mb.pop(); }
+    mb.cyl(0, 0.55, 0, 0.85, 0.85, 0.04, 6, C('#4a3424'));
+    for (let g = 0; g < 26; g++) { const a = g * 2.4, d = 0.15 + (g % 5) * 0.14, bx = Math.cos(a) * d, bz = Math.sin(a) * d, h = 0.9 + (g % 4) * 0.25, lean = 0.25 + (g % 3) * 0.1;
+      mb.tri([bx - 0.03, 0.58, bz], [bx + 0.03, 0.58, bz], [bx + Math.cos(a) * lean, 0.58 + h, bz + Math.sin(a) * lean], C(g % 3 ? '#a8b860' : '#c8c080'), true);
+      mb.tri([bx + 0.03, 0.58, bz], [bx - 0.03, 0.58, bz], [bx + Math.cos(a) * lean, 0.58 + h, bz + Math.sin(a) * lean], C('#8a9a50'), true); }
+  },
+  (mb, H) => { // a stone urn on a pedestal with ivy trailing over the lip
+    const C = hex;
+    mb.lathe([[0.55, 0], [0.55, 0.12], [0.3, 0.2], [0.24, 0.5], [0.34, 0.6], [0.7, 0.85], [0.82, 1.15], [0.86, 1.25], [0.78, 1.28]], 16, C(BC.stoneL), 0.2);
+    mb.cyl(0, 1.15, 0, 0.74, 0.74, 0.04, 14, C('#4a3424'));
+    mb.ico(0, 1.35, 0, [0.6, 0.3, 0.6], 1, (u, v) => shadeC(C('#3f8a4a'), 0.75 + v * 0.35));
+    for (let q = 0; q < 9; q++) { const a = q / 9 * 6.283 + 0.3; MB.tube(mb, [[Math.cos(a) * 0.8, 1.25, Math.sin(a) * 0.8], [Math.cos(a) * 0.95, 0.95, Math.sin(a) * 0.95], [Math.cos(a) * 0.9, 0.55 + (q % 3) * 0.1, Math.sin(a) * 0.9]], 0.02, 4, C('#3a7a3a'));
+      for (let l = 0; l < 3; l++) mb.ico(Math.cos(a) * (0.86 + l * 0.04), 1.15 - l * 0.22, Math.sin(a) * (0.86 + l * 0.04), 0.07, 0, () => C(l % 2 ? '#4a9a4a' : '#5aaa52')); }
+  },
+  (mb, H) => { // a wooden crate of sunflowers
+    const C = hex;
+    for (let q = 0; q < 3; q++) H.box(-1.0, q * 0.22, -0.6, 1.0, q * 0.22 + 0.2, 0.6, q % 2 ? '#b08050' : '#a07044');
+    for (const sx of [-0.95, 0.95]) for (const sz of [-0.55, 0.55]) mb.box(sx - 0.06, 0, sz - 0.06, sx + 0.06, 0.7, sz + 0.06, C('#7a5030'));
+    mb.box(-0.92, 0.6, -0.52, 0.92, 0.66, 0.52, C('#4a3424'), true, true);
+    for (let f = 0; f < 5; f++) { const fx = -0.7 + f * 0.35, fz = (f % 2) * 0.3 - 0.15, h = 1.5 + (f % 3) * 0.3;
+      mb.caps([fx, 0.62, fz], [fx, h, fz], 0.03, 0.025, 4, C('#4a8a3a')); mb.sph([fx + 0.15, 0.62 + (h - 0.62) * 0.5, fz], [0.16, 0.03, 0.08], 6, C('#4a9a3a'), 0);
+      mb.push([fx, h, fz - 0.04], M4.rotX(-1.3)); for (let q = 0; q < 12; q++) { const a = q / 12 * 6.283; mb.tri([0, 0, 0], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.01], [Math.cos(a + 0.5) * 0.3, Math.sin(a + 0.5) * 0.3, 0.01], C(q % 2 ? '#ffc820' : '#ffb010'), true); } mb.cyl(0, -0.02, 0, 0.13, 0.13, 0.06, 10, C('#5a3a1a')); mb.pop(); }
+  },
+  (mb, H) => { // a low round bed of lavender with a kerb of small stones
+    const C = hex;
+    for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; mb.ico(Math.cos(a) * 1.15, 0.12, Math.sin(a) * 1.15, [0.2, 0.15, 0.18], 0, () => shadeC(C(BC.stoneL), 0.85 + (q % 3) * 0.07)); }
+    mb.cyl(0, 0, 0, 1.08, 1.08, 0.2, 18, C('#4a3424'));
+    for (let g = 0; g < 22; g++) { const a = g * 2.4, d = (g % 6) * 0.17, px = Math.cos(a) * d, pz = Math.sin(a) * d;
+      mb.ico(px, 0.35, pz, [0.16, 0.14, 0.16], 0, () => C('#6a8a5a'));
+      for (let q = 0; q < 3; q++) { const b = a + q * 2.1, tx = px + Math.cos(b) * 0.08, tz = pz + Math.sin(b) * 0.08; mb.caps([tx, 0.4, tz], [tx, 0.75, tz], 0.012, 0.012, 3, C('#6a8a5a')); mb.sph([tx, 0.82, tz], [0.035, 0.1, 0.035], 5, C(q % 2 ? '#9a7ad8' : '#8a6ac8'), 0); } }
+  },
+];
+function plazaPropsNX(mb, H, s, y) {
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * 6.2832, bx = Math.cos(a) * 9.2, bz = Math.sin(a) * 9.2;
+    mb.push([bx, y, bz], M4.rotY(-a + Math.PI / 2)); BENCHES_NX[k](mb, H); mb.pop();
+    const a2 = a + Math.PI / 6, px = Math.cos(a2) * 14, pz = Math.sin(a2) * 14;
+    mb.push([px, y, pz], M4.rotY(-a2)); PLANTERS_NX[k](mb, H, k); mb.pop();
+    const a3 = a + 0.26, lx = Math.cos(a3) * 21.5, lz = Math.sin(a3) * 21.5;
+    LAMPS_NX[k](mb, lx, y, lz);
+    s.lights.push({ p: [lx, y + 4.5, lz], r: 9, c: [1, 0.85, 0.55] });
+  }
+}
+
+// the fountain's extra detail (owner beta): carved rings on the pool wall, water in both bowls,
+// water spilling over the bowl lips, little carved heads on the pillar and a ring of tiles round the pool
+function fountainNX(mb, y) {
+  const C = hex, pool = C('#5ab0e0'), foam = C('#f2fbff'), stone = C(BC.stoneD);
+  for (const yy of [y + 0.05, y + 0.55]) mb.tor([0, yy, 0], 4.62, 0.07, 32, 4, stone);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; mb.box(Math.cos(a) * 4.62 - 0.12, y + 0.15, Math.sin(a) * 4.62 - 0.12, Math.cos(a) * 4.62 + 0.12, y + 0.45, Math.sin(a) * 4.62 + 0.12, shadeC(C(BC.stoneL), 0.9), true, true); }
+  mb.cyl(0, y + 2.52, 0, 1.85, 1.85, 0.05, 16, pool, true); mb.cyl(0, y + 3.95, 0, 0.92, 0.92, 0.04, 12, pool, true);
+  // ripples and foam where the water from the bowls lands in the pool
+  for (const r of [2.3, 2.9, 3.5]) mb.tor([0, y + 0.66, 0], r, 0.035, 36, 3, foam);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; mb.ico(Math.cos(a) * 2.25, y + 0.68, Math.sin(a) * 2.25, [0.22, 0.06, 0.22], 0, () => foam); }
+  for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283, ca = Math.cos(a), sa = Math.sin(a);
+    mb.ico(ca * 0.62, y + 1.6, sa * 0.62, [0.18, 0.2, 0.18], 0, () => C(BC.stone)); mb.ico(ca * 0.78, y + 1.58, sa * 0.78, 0.07, 0, () => C('#2a2c34'));
+  }
 }

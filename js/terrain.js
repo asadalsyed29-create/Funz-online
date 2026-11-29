@@ -453,11 +453,58 @@ function trunk(mb, x, y, z, s, h, col, lean = 0) {
 }
 // a leafy clump: a faceted ball with a couple of smaller bumps, lighter on top, darker underneath
 function clump(mb, cx, cy, cz, r, base, seed) {
+  if (window.NAUTIC_NX && !mb.lod) return clumpNX(mb, cx, cy, cz, r, base, seed);
   const top = mixC(base, [1, 1, 0.78, 1], 0.24), low = shadeC(base, 0.66);
   const col = (a, b) => b > 0.15 ? mixC(base, top, (b - 0.15) * 1.2) : mixC(low, base, (b + 1) / 1.15);
   const wob = (a, b, c) => 0.09 * Math.sin(a * 6 + seed * 9) * Math.cos(c * 5 + seed * 5) + 0.05 * Math.sin(b * 8 + seed);
   mb.ico(cx, cy, cz, [r * 1.06, r * 0.86, r * 1.06], mb.lod ? 0 : 1, col, false, null, wob);
   if (!mb.lod) for (let q = 0; q < 2; q++) { const a = seed * 7 + q * 2.4, d = r * 0.72; mb.ico(cx + Math.cos(a) * d, cy + r * (0.15 + q * 0.2), cz + Math.sin(a) * d, r * 0.5, 0, (u, v) => col(u, v * 0.5 + 0.25)); }
+}
+// the reworked leaf clump (owner beta): a crown of smaller leaf bunches, sunlit tips, a dark heart and
+// leaf points breaking the outline, so a tree reads as many leaves instead of one smooth blob
+function clumpNX(mb, cx, cy, cz, r, base, seed) {
+  const H = k => { const v = Math.sin((seed * 37.7 + k) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const sun = mixC(base, [1, 0.97, 0.7, 1], 0.34), mid = base, shade = shadeC(base, 0.62), deep = shadeC(base, 0.45);
+  const col = b => b > 0.35 ? mixC(mid, sun, Math.min(1, (b - 0.35) * 1.6)) : b > -0.3 ? mixC(shade, mid, (b + 0.3) / 0.65) : mixC(deep, shade, (b + 1) / 0.7);
+  const C0 = [cx, cy, cz];
+  softIco(mb, C0, [r * 0.92, r * 0.78, r * 0.92], 1, (u, v) => col(v * 0.85 - 0.1), (a, b, c) => 0.1 * Math.sin(a * 7 + seed * 9) * Math.cos(c * 6 + seed * 5) + 0.06 * Math.sin(b * 9 + seed * 3), C0, 1);
+  // bunches round the crown, more of them on top where the sun is
+  const n = 7;
+  for (let q = 0; q < n; q++) {
+    const yv = 0.92 - (q / (n - 1)) * 1.25, rad = Math.sqrt(Math.max(0, 1 - yv * yv)), a = q * 2.39996 + seed * 5.1;
+    const d = r * (0.74 + H(q) * 0.12), br = r * (0.36 + H(q + 11) * 0.14), b = [cx + Math.cos(a) * rad * d, cy + yv * d * 0.82, cz + Math.sin(a) * rad * d];
+    const tint = 0.9 + H(q + 23) * 0.2;
+    softIco(mb, b, [br, br * 0.82, br], 0, (u, v) => shadeC(col(Math.max(-1, Math.min(1, yv * 0.7 + v * 0.45))), tint), (x, y, z) => 0.12 * Math.sin(x * 9 + q + seed), C0, 0.6);
+  }
+  // single leaves sticking out of the crown edge, lit softly like the crown so they read as leaves, not spikes
+  for (let q = 0; q < 14; q++) {
+    const yv = 0.7 - (q / 13) * 1.2, rad = Math.sqrt(Math.max(0, 1 - yv * yv)), a = q * 2.39996 + seed * 3.3 + 0.7;
+    const nx = Math.cos(a) * rad, ny = yv * 0.82, nz = Math.sin(a) * rad, d = r * 0.98, L = r * (0.2 + H(q + 40) * 0.1), w = r * 0.11;
+    const px = cx + nx * d, py = cy + ny * d, pz = cz + nz * d, tx = -Math.sin(a) * w, tz = Math.cos(a) * w;
+    const tip = [px + nx * L, py + ny * L - L * 0.35, pz + nz * L], c = col(Math.max(-1, Math.min(1, yv + 0.2))), cs = [c[0], c[1], c[2], 0.998];
+    const nn = [nx, ny + 0.3, nz], l = Math.hypot(...nn), N = [nn[0] / l, nn[1] / l, nn[2] / l];
+    const A = [px - tx, py + w * 0.3, pz - tz], B = [px + tx, py + w * 0.3, pz + tz];
+    for (const [u, v] of [[A, B], [B, A]]) { const i0 = mb.vert(u, N, cs), i1 = mb.vert(v, N, cs), i2 = mb.vert(tip, N, cs); mb.i.push(i0, i1, i2); }
+  }
+}
+// a lumpy ball whose light is soft and round (its normals point out from 'centre'), for leaves and clouds of foliage.
+// k = how much the light follows the big crown (1) or this little bunch (0)
+function softIco(mb, c, rr, sub, colFn, wob, centre, k) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(v => { const l = Math.hypot(...v); return v.map(x => x / l); });
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let s = 0; s < sub; s++) {
+    const cache = new Map(), nf = [];
+    const mid = (a, b) => { const key = a < b ? a + '_' + b : b + '_' + a; if (cache.has(key)) return cache.get(key); const m = V[a].map((v, i) => (v + V[b][i]) / 2), l = Math.hypot(...m); V.push(m.map(x => x / l)); cache.set(key, V.length - 1); return V.length - 1; };
+    for (const [a, b, cc] of F) { const ab = mid(a, b), bc = mid(b, cc), ca = mid(cc, a); nf.push([a, ab, ca], [b, bc, ab], [cc, ca, bc], [ab, bc, ca]); }
+    F = nf;
+  }
+  const P = V.map(v => { const w = wob ? 1 + wob(v[0], v[1], v[2]) : 1; return [c[0] + v[0] * rr[0] * w, c[1] + v[1] * rr[1] * w, c[2] + v[2] * rr[2] * w]; });
+  const N = P.map((p, i) => { const g = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]], l = Math.hypot(...g) || 1, v = V[i]; const n = [g[0] / l * k + v[0] * (1 - k), g[1] / l * k + v[1] * (1 - k) + 0.15, g[2] / l * k + v[2] * (1 - k)], m = Math.hypot(...n); return [n[0] / m, n[1] / m, n[2] / m]; });
+  for (const [a, b, cc] of F) {
+    const m = [0, 1, 2].map(i => (V[a][i] + V[b][i] + V[cc][i]) / 3), col = colFn(m[0], m[1], m[2]), cs = [col[0], col[1], col[2], 0.998];
+    const i0 = mb.vert(P[a], N[a], cs), i1 = mb.vert(P[b], N[b], cs), i2 = mb.vert(P[cc], N[cc], cs); mb.i.push(i0, i1, i2);
+  }
 }
 // a branch from a to b (a slightly bent tube)
 function branch(mb, a, b, r0, r1, col) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.25, (a[2] + b[2]) / 2]; MB.tube(mb, [a, m, b], t => r0 + (r1 - r0) * t, 5, col); }
