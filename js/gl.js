@@ -213,6 +213,7 @@ void main(){vec2 p=vUV;float r=length(p),a=0.0,s=vS,add=0.0;vec3 col=vC.rgb;
   else if(s<8.5)a=step(p.x*p.x*2.6+p.y*p.y,0.8);
   else if(s<9.5)a=step(abs(p.x),0.13)*smoothstep(1.0,0.4,abs(p.y));
   else if(s<10.5)a=smoothstep(1.0,0.5,r)*0.5+step(abs(r-0.8),0.1)*0.5;
+  else if(s>12.0001){float fs=fract(s),sd=fract(fs*2.0)*6.2832,an=atan(p.y,p.x);float rr=r/(1.0+0.09*sin(an*5.0+sd)+0.06*sin(an*9.0+sd*2.3)+0.035*sin(an*15.0+sd*3.7));a=smoothstep(1.0,0.8,rr);if(fs>=0.5)a*=smoothstep(-0.46,-0.3,p.y);float rc=min(rr,1.0);vec3 n=vec3(p.x,p.y,sqrt(max(0.0,1.0-rc*rc)));col*=0.72+0.32*(n.y*0.5+0.5)+0.06*n.z;col=mix(col,uFog,vF*0.85);a*=1.0/(1.0-vF*0.999);}
   else if(s>11.5){a=smoothstep(1.0,0.62,r);vec3 n=vec3(p.x,p.y,sqrt(max(0.0,1.0-r*r)));col*=0.74+0.3*(n.y*0.5+0.5)+0.06*n.z;col=mix(col,uFog,vF*0.85);a*=1.0/(1.0-vF*0.999);}
   else{a=pow(max(0.0,1.0-r*r),1.7);col*=0.8+0.3*(p.y*0.5+0.5);col=mix(col,uFog,vF*0.85);a*=1.0/(1.0-vF*0.999);}
   a*=vC.a*(1.0-vF);if(a<0.004)discard;
