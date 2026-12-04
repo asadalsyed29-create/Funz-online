@@ -148,32 +148,48 @@ function spireForm(I, Y = 0) {
   const chain = segs => { const pts = []; for (const [f, n] of segs) for (let i = pts.length ? 1 : 0; i <= n; i++) pts.push(f(i / n)); return pts; };
   const fromPts = (pts, rf, sides = 14) => T.push({ pts, r: pts.map((_, i) => rf(i / (pts.length - 1))), sides });
   const cub = (p0, p1, p2, p3) => t => { const u = 1 - t; return [0, 1, 2].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
+  // every spire rolls its own numbers from where it stands, so two of the same kind never match
+  let sd = (Math.abs(Math.round(I.x * 7.31 + I.z * 3.17)) % 233280) + 17; const rn = (a, b) => { sd = (sd * 9301 + 49297) % 233280; return a + (b - a) * sd / 233280; };
+  const sg = rn(0, 1) < 0.5 ? -1 : 1, th = rn(0.85, 1.18);
   let S;
   switch (I.shape) {
-    case 'straight': // one sheer column with a few shorter ones leaning on its back
-      path(L3([0, Y, 0], [0, H, 0]), 40, t => 150 - 32 * t, 7);
-      for (const [a, b, h, r] of [[-175, -80, 0.42, 58], [150, -115, 0.6, 62], [5, -190, 0.3, 50]]) path(L3([a, Y, b], [a, H * h, b]), 14, t => r - 8 * t, 6);
-      S = { a: 0, b: 0, y: H, r: 106 }; break;
-    case 'elbow': { // up, a hard bend sideways, a long arm, then up again
-      const yb = H * 0.56, R = 140;
-      fromPts(chain([[L3([0, Y, 0], [0, yb, 0]), Math.ceil((yb - Y) / 30)], [t => { const q = Math.PI * (1 - t / 2); return [R + R * Math.cos(q), yb + R * Math.sin(q), 0]; }, 8], [L3([R, yb + R, 0], [380, yb + R, 0]), 8], [t => { const q = -Math.PI / 2 + t * Math.PI / 2; return [380 + R * Math.cos(q), yb + 2 * R + R * Math.sin(q), 0]; }, 8], [L3([380 + R, yb + 2 * R, 0], [380 + R, H, 0]), Math.max(2, Math.ceil((H - yb - 2 * R) / 30))]]), t => 128 - 46 * t);
-      S = { a: 380 + R, b: 0, y: H, r: 76 }; break; }
-    case 'twist': { // a corkscrew going round one and a quarter times
-      const top = H - 110, pts = chain([[t => { const q = t * Math.PI * 2.5; return [110 * (Math.cos(q) - 1), Y + (top - Y) * t, 110 * Math.sin(q) * 0.9]; }, 64]]), e = pts[pts.length - 1];
+    case 'straight': { // one sheer column with shorter ones leaning on it, and a slow wander up the middle
+      const wa = rn(-60, 60), wb = rn(-60, 60), r0 = rn(125, 170) * th, r1 = r0 * rn(0.55, 0.85);
+      path(t => [wa * Math.sin(t * 3.14), Y + (H - Y) * t, wb * Math.sin(t * 2.2)], 40, t => r0 + (r1 - r0) * t, 7);
+      const nb = 2 + Math.floor(rn(0, 3)), a0 = rn(0, 6.28);
+      for (let k = 0; k < nb; k++) { const a = a0 + k * 6.28 / nb + rn(-0.5, 0.5), d = r0 * rn(1.05, 1.4), h = rn(0.25, 0.7), r = rn(40, 70); path(L3([Math.cos(a) * d, Y, Math.sin(a) * d], [Math.cos(a) * d * 0.9, H * h, Math.sin(a) * d * 0.9]), 14, t => r - 8 * t, 6); }
+      S = { a: wa * Math.sin(3.14), b: wb * Math.sin(2.2), y: H, r: r1 * 0.8 }; break; }
+    case 'elbow': { // up, a hard bend sideways, an arm, then up again
+      const yb = H * rn(0.42, 0.64), R = rn(105, 165), L = rn(260, 470), rise = rn(-40, 90), r0 = rn(115, 145) * th, r1 = rn(70, 90);
+      const top = Math.max(yb + 2 * R + rise + 40, H);
+      fromPts(chain([[L3([0, Y, 0], [0, yb, 0]), Math.ceil((yb - Y) / 30)], [t => { const q = Math.PI * (1 - t / 2); return [R + R * Math.cos(q), yb + R * Math.sin(q), 0]; }, 8], [L3([R, yb + R, 0], [L, yb + R + rise, 0]), 8], [t => { const q = -Math.PI / 2 + t * Math.PI / 2; return [L + R * Math.cos(q), yb + rise + 2 * R + R * Math.sin(q), 0]; }, 8], [L3([L + R, yb + rise + 2 * R, 0], [L + R, top, 0]), Math.max(2, Math.ceil((top - yb - rise - 2 * R) / 30))]]), t => r0 + (r1 - r0) * t);
+      S = { a: L + R, b: 0, y: top, r: r1 * 0.85 }; break; }
+    case 'twist': { // a corkscrew; how wide, how many turns and which way it winds are its own
+      const top = H - 110, cr = rn(80, 140), turns = rn(1.6, 3), sq = rn(0.6, 1), r0 = rn(90, 118) * th, pts = chain([[t => { const q = t * Math.PI * 2 * turns; return [cr * (Math.cos(q) - 1), Y + (top - Y) * t, sg * cr * Math.sin(q) * sq]; }, 64]]), e = pts[pts.length - 1];
       for (let k = 1; k <= 4; k++) pts.push([e[0], top + 110 * k / 4, e[2]]);
-      fromPts(pts, t => 104 - 32 * t); S = { a: e[0], b: e[2], y: H, r: 64 }; break; }
-    case 'fork': { // a thick trunk that splits into a tall prong and a short one
-      path(L3([0, Y, 0], [0, H * 0.58, 0]), 30, t => 150 - 30 * t);
-      fromPts(chain([[cub([0, H * 0.5, 0], [0, H * 0.7, 0], [190, H * 0.68, 0], [190, H * 0.88, 0]), 18], [L3([190, H * 0.88, 0], [190, H, 0]), 4]]), t => 100 - 40 * t);
-      fromPts(chain([[cub([0, H * 0.5, 0], [0, H * 0.62, 0], [-215, H * 0.6, 0], [-215, H * 0.74, 0]), 16], [L3([-215, H * 0.74, 0], [-215, H * 0.8, 0]), 2]]), t => 92 - 40 * t);
-      S = { a: 190, b: 0, y: H, r: 56 }; break; }
-    case 'lean': { // one huge tower leaning to the side
-      const e = [330, H - 40, 0]; path(L3([0, Y, 0], e), 44, t => 165 - 70 * t);
-      const tilt = Math.atan2(330, H - 40 - Y); S = { a: 330, b: 0, y: H - 40 + 95 * Math.sin(tilt) * 1.15 + 4, r: 84, crown: 60 }; break; }
-    default: { // hourglass: wide foot, thin waist, then a huge round table hanging out over everything
-      path(L3([0, Y, 0], [0, H, 0]), 56, t => t < 0.45 ? 72 + 110 * (1 - t / 0.45) ** 2 : 72 + 150 * ((t - 0.45) / 0.55) ** 2.2, 16);
-      S = { a: 0, b: 0, y: H, r: 196 }; }
+      fromPts(pts, t => r0 - 32 * t); S = { a: e[0], b: e[2], y: H, r: 64 }; break; }
+    case 'fork': { // a thick trunk that splits into prongs of different heights
+      const ys = H * rn(0.45, 0.62), r0 = rn(135, 165) * th, np = rn(0, 1) < 0.35 ? 3 : 2, a0 = rn(0, 6.28); let best = null;
+      path(L3([0, Y, 0], [0, ys + 40, 0]), 30, t => r0 - 30 * t);
+      for (let k = 0; k < np; k++) {
+        const a = a0 + k * 6.28 / np + rn(-0.4, 0.4), d = rn(170, 240), hy = k === 0 ? H : H * rn(0.68, 0.88), px = Math.cos(a) * d, pz = Math.sin(a) * d, rr = rn(85, 105);
+        fromPts(chain([[cub([0, ys - 20, 0], [0, ys + 120, 0], [px, ys + 110, pz], [px, ys + (hy - ys) * 0.75, pz]), 18], [L3([px, ys + (hy - ys) * 0.75, pz], [px, hy, pz]), 4]]), t => rr - 40 * t);
+        if (k === 0) best = { a: px, b: pz, y: hy, r: (rr - 40) * 0.9 };
+      }
+      S = best; break; }
+    case 'lean': { // one huge tower leaning over, sometimes with a bow in it
+      const lx = rn(220, 420), bow = rn(-90, 90), e = [lx, H - 40, 0], r0 = rn(145, 185) * th, r1 = rn(85, 105);
+      path(t => [lx * t + bow * Math.sin(t * 3.14), Y + (H - 40 - Y) * t, bow * 0.6 * Math.sin(t * 3.14)], 44, t => r0 + (r1 - r0) * t);
+      const tilt = Math.atan2(lx, H - 40 - Y); S = { a: e[0], b: 0, y: H - 40 + r1 * Math.sin(tilt) * 1.15 + 4, r: r1 * 0.88, crown: 60 }; break; }
+    default: { // hourglass: wide foot, thin waist, then a table hanging out over everything
+      const wt = rn(0.32, 0.55), wr = rn(58, 88), fr = rn(90, 130), tr = rn(120, 175), ex = rn(1.8, 2.6);
+      path(L3([0, Y, 0], [0, H, 0]), 56, t => t < wt ? wr + fr * (1 - t / wt) ** 2 : wr + tr * ((t - wt) / (1 - wt)) ** ex, 16);
+      S = { a: 0, b: 0, y: H, r: (wr + tr) * 0.88 }; }
   }
+  // and it faces its own way
+  const yw = rn(-0.9, 0.9), cy = Math.cos(yw), sy = Math.sin(yw), rot = p => [p[0] * cy - p[2] * sy, p[1], p[0] * sy + p[2] * cy];
+  for (const tb of T) tb.pts = tb.pts.map(rot);
+  [S.a, , S.b] = rot([S.a, 0, S.b]);
   return { tubes: T, S };
 }
 // a tube of rough rock along a path: rings with a bumpy edge, flat faces (it looks cut by hand), a flat cap at the end

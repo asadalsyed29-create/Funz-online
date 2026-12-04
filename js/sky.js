@@ -29,6 +29,20 @@ function buildCloudModels(gl, N) {
   };
   out.cumulus = [0, 1, 2].map(v => make(put => { const W = 70 + R(v, 1) * 40; heap(put, 0, 0, 0, W, 45 + R(v, 2) * 20, W * 0.6, 30, v * 13); heap(put, W * 0.45, 0, 8, W * 0.45, 30, W * 0.35, 12, v * 13 + 5); }));
   out.congestus = [0, 1].map(v => make(put => { heap(put, 0, 0, 0, 70, 50, 50, 22, v * 7 + 40); heap(put, 5, 40, 0, 48, 60, 38, 22, v * 7 + 41); heap(put, -4, 95, 3, 32, 45, 28, 16, v * 7 + 42); }));
+  if (window.NAUTIC_BETA) { // beta: real cumulus shapes. A flat grey base, a wide body, and lumpy cauliflower turrets of different heights on top
+    const cauli = (put, seed, W, D, H, nT, dark = 0) => {
+      const r = k => R(k, seed);
+      for (let k = 0; k < 26; k++) { const u = r(k) * 2 - 1, w = r(k + 40) * 2 - 1; if (u * u + w * w > 1) continue; put(u * W, r(k + 80) * H * 0.08, w * D, Math.min(W, D) * (0.26 + r(k + 120) * 0.12), 0.28 - dark, 0.85); } // flat base
+      for (let k = 0; k < 30; k++) { const u = r(k + 160) * 2 - 1, w = r(k + 200) * 2 - 1, h = r(k + 240); if (u * u + w * w > 1) continue; const sh = 1 - h * 0.45; put(u * W * 0.85 * sh, H * (0.12 + h * 0.4), w * D * 0.85 * sh, Math.min(W, D) * (0.22 + r(k + 280) * 0.14), 0.45 + h * 0.4 - dark, 0.85); } // body
+      for (let t = 0; t < nT; t++) { // turrets: each a column of shrinking, crowded puffs leaning a bit
+        const a = r(t + 320) * 6.283, d = Math.sqrt(r(t + 330)) * 0.6, tx = Math.cos(a) * d * W, tz = Math.sin(a) * d * D, th = H * (0.25 + r(t + 340) * 0.45), tr = Math.min(W, D) * (0.3 + r(t + 350) * 0.14), lean = (r(t + 360) - 0.5) * 0.3;
+        const m = 4 + Math.floor(th / tr * 2.2);
+        for (let q = 0; q < m; q++) { const f = q / m, ra = r(t * 50 + q + 400) * 6.283, rd = tr * (0.75 - f * 0.3); put(tx + Math.cos(ra) * rd + lean * f * th, H * 0.42 + f * th, tz + Math.sin(ra) * rd, tr * (1 - f * 0.45) * (0.7 + r(t * 50 + q + 470) * 0.45), 0.7 + f * 0.35 - dark * 0.5, 0.85); }
+      }
+    };
+    out.cumulus = [0, 1, 2, 3, 4].map(v => make(put => { const W = 60 + R(v, 1) * 60, D = W * (0.5 + R(v, 4) * 0.35), H = 30 + R(v, 2) * 35; cauli(put, v * 17 + 3, W, D, H, 2 + Math.floor(R(v, 3) * 4)); }));
+    out.congestus = [0, 1, 2].map(v => make(put => { const W = 80 + R(v, 5) * 40; cauli(put, v * 23 + 50, W, W * 0.7, 70 + R(v, 6) * 30, 4 + Math.floor(R(v, 7) * 3)); cauli(put, v * 23 + 51, W * 0.55, W * 0.45, 0, 0); for (let q = 0; q < 26; q++) { const f = q / 26, a = R(q, v + 52) * 6.283; put(Math.cos(a) * 42 * (1 - f * 0.4), 60 + f * 130, Math.sin(a) * 36 * (1 - f * 0.4), 42 - f * 12, 0.65 + f * 0.4, 0.85); } })); // a tall main tower
+  }
   out.cb = [0, 1].map(v => make(put => {
     heap(put, 0, 0, 0, 200, 90, 160, 50, v + 60, 0.35);           // dark rainy base
     heap(put, 0, 80, 0, 150, 160, 120, 45, v + 61, 0.1);          // the tower
@@ -80,12 +94,12 @@ function plumePuffs(pl, t) {
 }
 // put the puffs of all clouds near the camera into a particle buffer, far ones first
 function fillClouds(out, list, eye, tint, flash, maxN) {
-  const P = []; let n = 0;
+  const P = []; let n = 0; const NX = !!window.NAUTIC_BETA; // beta: lumpy cauliflower puffs and flat cloud bases
   for (const cl of list) {
-    const pf = cl.puffs, c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
+    const pf = cl.puffs, mY = pf.mY ?? (pf.mY = (() => { let m = 1e9; for (let i = 1; i < pf.length; i += 6) m = Math.min(m, pf[i]); return m; })()), c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
     for (let i = 0; i < pf.length; i += 6) {
       const lx = pf[i] * S, lz = pf[i + 2] * S, x = cl.x + lx * c - lz * s, y = cl.y + pf[i + 1] * S, z = cl.z + lx * s + lz * c;
-      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? 12 : 11, cl.kind === 'smoke' ? 1 : 0]);
+      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? (NX ? 12.001 + ((i * 0.1031) % 0.47) + (pf[i + 1] - mY < pf[i + 3] * 0.55 ? 0.5 : 0) : 12) : 11, cl.kind === 'smoke' ? 1 : 0]);
     }
   }
   // keep the nearest puffs when there are too many (so the clouds right above you never vanish), then draw far to near
