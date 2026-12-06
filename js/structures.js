@@ -133,18 +133,21 @@ function buildLandmarks(gl, st) {
     s.lights.push({ p: [0, y + 4.6, 0], r: 11, c: [0.4, 0.9, 1] });
     s.mesh = mb.build(gl); st.grid.add(mb.tris, s); out.push(s);
   }
-  // parkour: fair jumps, checkpoints every 8 steps, trophy at the top
+  // parkour: fair jumps for a rolling ball. Every platform is wide and has low walls on its outer and inner sides,
+  // so you don't roll off it; the way on is open. No checkpoints: fall and you start again.
   {
-    const mb = new MeshBuilder().collect(), cx = 44, cz = 38, base = st.T.h(cx, cz), s = { key: 'parkour', items: [], lights: [], triggers: [], label: 'Parkour climb', x: cx, z: cz, y: base, checkpoints: [] };
+    const mb = new MeshBuilder().collect(), cx = 44, cz = 38, base = st.T.h(cx, cz), s = { key: 'parkour', items: [], lights: [], triggers: [], label: 'Parkour climb', x: cx, z: cz, y: base };
     mb.cyl(cx, base - 2, cz, 1.2, 1.2, 26, 8, hex('#5a4aa8'), true);
     let lastTop = base;
     for (let k = 0; k < 24; k++) {
       const a = k * 0.62, px = cx + Math.cos(a) * 6.5, pz = cz + Math.sin(a) * 6.5, top = base + 0.8 + k * 0.85;
-      const big = k % 8 === 7, w = big ? 1.9 : 1.35;
-      const col = big ? hex('#48d6ac') : hex(k % 2 ? '#8b7ae6' : '#a596ff');
-      mb.bevel(px - w, top - 0.5, pz - w, px + w, top, pz + w, col, 0.12);
+      const col = hex(k % 2 ? '#8b7ae6' : '#a596ff'), wall = hex('#5b4fb0'), rw = 1.55, tw = 1.75; // radial and along-the-way half sizes
+      mb.push([px, 0, pz], M4.rotY(-a));
+      mb.bevel(-rw, top - 0.5, -tw, rw, top, tw, col, 0.12);
+      mb.bevel(rw - 0.22, top - 0.02, -tw, rw, top + 0.5, tw, wall, 0.06); // outer wall
+      mb.bevel(-rw, top - 0.02, -tw, -rw + 0.22, top + 0.4, tw, wall, 0.06); // inner wall
+      mb.pop();
       mb.cyl(px, base - 2, pz, 0.15, 0.15, top - 0.5 - base + 2, 4, hex('#3a3f55'), false);
-      if (big) s.checkpoints.push([px, top + 0.6, pz]);
       lastTop = top;
     }
     mb.bevel(cx - 2.6, lastTop + 0.35, cz - 2.6, cx + 2.6, lastTop + 0.85, cz + 2.6, hex('#ffc45a'), 0.15);
