@@ -931,7 +931,15 @@ class Game {
     G.objTex(0); G.flat(1); G.tex(0); G.mat(1, 0.35, 0.45);
   }
   // a picture of a ship for the hangar: drawn on its own, turned by yaw, into a canvas (null on the old engine)
-  shipSnap(id, cv, yaw = 0.75, pitch = 0.3, zoom = 1) {
+  // let go of a ship's model (the hangar pictures would otherwise keep every ship in memory, which phones can't hold)
+  dropShip(id) {
+    if (window.Flight && Flight.ship && Flight.ship.id === id) return;
+    for (const p of (this.lastPlayers || [])) if (p && p.ship === id) return;
+    for (const k of [...this.models.keys()]) if (k === 'shipx:' + id || k.startsWith('shipre:' + id + ':') || k.startsWith('shipi:' + id + ':')) {
+      const X = this.models.get(k); this.models.delete(k); if (X && X.n !== undefined) this.gfx.free(X); else if (X) for (const m of Object.values(X)) if (m && typeof m === 'object' && 'n' in m) this.gfx.free(m);
+    }
+  }
+  shipSnap(id, cv, yaw = 0.75, pitch = 0.3, zoom = 1, keep = false) {
     const G = this.gfx; if (!G.isThree || !G.S || !SHIPS[id]) return false;
     const w = cv.width, h = cv.height, D = shipDesign(id), r = Math.max(D.L * 0.55, (D.top - D.bottom) * 0.9, 5) / zoom, dist = r / Math.tan(0.36) * 1.08;
     if (!this.snapRT || this.snapRT.width !== w || this.snapRT.height !== h) { if (this.snapRT) this.snapRT.dispose(); this.snapRT = new THREE.WebGLRenderTarget(w, h); this.snapBuf = new Uint8Array(w * h * 4); }
@@ -943,7 +951,7 @@ class Game {
     G.R.readRenderTargetPixels(this.snapRT, 0, 0, w, h, this.snapBuf);
     const g = cv.getContext('2d'), img = g.createImageData(w, h), B = this.snapBuf, O = img.data;
     for (let y = 0; y < h; y++) { const src = (h - 1 - y) * w * 4; O.set(B.subarray(src, src + w * 4), y * w * 4); }
-    for (let i = 3; i < O.length; i += 4) O[i] = 255; g.putImageData(img, 0, 0); return true;
+    for (let i = 3; i < O.length; i += 4) O[i] = 255; g.putImageData(img, 0, 0); if (!keep) this.dropShip(id); return true;
   }
   // the owner ship; open (0..1) swings the glass canopy up on its hinge
   drawShip(SM, open, id) {
