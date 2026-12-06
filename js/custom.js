@@ -35,7 +35,7 @@ const HATS = {
   viking: { name: 'Viking helmet', lock: { quest: 'mountain' } }, mushroom: { name: 'Mushroom cap', lock: { quest: 'swamp' } }, pirate: { name: 'Pirate hat', lock: { quest: 'chests' } },
   miner: { name: 'Miner helmet', lock: { quest: 'cave' } }, antenna: { name: 'Antenna', lock: { quest: 'station' } }, bunny: { name: 'Bunny ears', lock: { quest: 'friends' } },
   cone: { name: 'Traffic cone', lock: { quest: 'night' } }, bucket: { name: 'Fishing hat', lock: { quest: 'angler' } }, helmet: { name: 'Racing helmet', lock: { quest: 'skyracer' } }, headband: { name: 'Sport headband', lock: { quest: 'tagger' } }, grad: { name: 'Scholar cap', lock: { quest: 'ways' } },
-  crown: { name: 'Crown', lock: { owner: true } }, stormcloud: { name: 'Storm cloud', lock: { coins: 250 } }, starcrown: { name: 'Star crown', lock: { coins: 300 } },
+  crown: { name: 'Crown', lock: { owner: true } }, stormcloud: { name: 'Storm cloud', lock: { coins: 250 } }, humilis: { name: 'Cumulus humilis', lock: { quest: 'cumulus' } }, starcrown: { name: 'Star crown', lock: { coins: 300 } },
 };
 
 // trail: [shape, colours, size, glow?]  (see Particles for the shapes)
@@ -116,6 +116,7 @@ const QUESTS = [
   { id: 'skykey', name: 'Key in the clouds', desc: 'Find the sky key on the last sky island', stat: 'skykey', goal: 1, coins: 100 },
   { id: 'hello', name: 'Say hi', desc: 'Use an emote', stat: 'emotes', goal: 1, coins: 10 },
   { id: 'high', name: 'Sky high', desc: 'Get 120 metres above the sea', stat: 'high', goal: 120, coins: 50 },
+  { id: 'cumulus', name: "Cumulus's lost puffs", desc: 'Find 5 cloud puffs on the mountain tops for Cumulus', stat: 'cuPuffs', goal: 5, coins: 150 },
 ];
 
 // Keeps your coins, quest progress and unlocked things on this device.

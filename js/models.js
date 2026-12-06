@@ -212,6 +212,14 @@ function hatModel(gl, hat) {
       for (const [x, z] of [[0.12, 0.05], [-0.1, -0.06], [0.04, -0.12]]) mb.caps([x, 0.68, z], [x - 0.01, 0.6, z], 0.008, 0.008, 4, C('#9ad0ff'));
       break;
     }
+    case 'humilis': {
+      // cumulus humilis: a small, wide fair-weather cloud floating over your head, flat grey base and soft lumpy top
+      const top = C('#fbfcff'), base = C('#b9c3d2'), y0 = 0.74;
+      for (const [x, y, z, r, q] of [[0, 0.05, 0, 0.15, 1], [0.17, 0.02, 0.03, 0.11, 0.8], [-0.18, 0.02, -0.02, 0.12, 0.85], [0.07, 0.08, -0.07, 0.1, 1.1], [-0.07, 0.07, 0.08, 0.09, 1], [0.29, 0.0, -0.02, 0.07, 0.7], [-0.3, 0.0, 0.03, 0.075, 0.7]])
+        mb.sph([x, y0 + y, z], [r * 1.15, r * q * 0.8, r], 10, (nx, ny) => ny < -0.35 ? base : mixC(base, top, Math.min(1, (ny + 0.35) * 1.4)), 0);
+      mb.sph([0, y0, 0], [0.37, 0.035, 0.16], 14, base, 0);
+      break;
+    }
     case 'starcrown': {
       const g = C('#fff2a8');
       mb.tor([0, 0.4, 0], 0.27, 0.03, 24, 6, C('#ffcf4a'));
