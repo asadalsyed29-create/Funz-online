@@ -636,7 +636,7 @@ class Game {
     G.blend(false);
     // only draw what's in front of the camera (sideways angle check with some room to spare)
     const fh = Math.hypot(f[0], f[2]) || 1, fx0 = f[0] / fh, fz0 = f[2] / fh, halfH = Math.atan(Math.tan(this.fov / 2) * this.w / this.h) + 0.12;
-    const inView = (x, z, rad) => { const dx = x - c.eye[0], dz = z - c.eye[2], d = Math.hypot(dx, dz); if (d < rad * 1.5 + 10) return true; const a = Math.acos(Math.max(-1, Math.min(1, (dx * fx0 + dz * fz0) / d))); return a < halfH + Math.atan(rad / d) + (f[1] < -0.5 ? 0.6 : 0); };
+    const inView = (x, z, rad) => { const dx = x - c.eye[0], dz = z - c.eye[2], d = Math.hypot(dx, dz); if (d < rad * 1.5 + 10) return true; const a = Math.acos(Math.max(-1, Math.min(1, (dx * fx0 + dz * fz0) / d))); return Math.abs(f[1]) > 0.8 || a < halfH + Math.atan(rad / d) + (Math.abs(f[1]) > 0.4 ? 0.6 + (Math.abs(f[1]) - 0.4) * 2 : 0); }; // looking steeply up or down shows far more to the sides
     const vis = (x, z, r, rad = 30) => { const dx = x - c.target[0], dz = z - c.target[2]; return dx * dx + dz * dz < (r * r) && inView(x, z, rad); };
     const far = RAD * CHUNK + 40;
     // the ground
