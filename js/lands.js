@@ -412,7 +412,7 @@ function buildLand(gl, st, T, I, idx) {
     for (let k = 0; k < N; k++) { const a = I.dir * 1.57 + k * 0.95, d = 90 + k * 55, r = k === 3 ? 70 : 38 + R(k, 1) * 34; fl.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, y: base + 500 + k * 20, r }); }
     fl.forEach((f, k) => {
       const top = f.y, r = f.r;
-      floatIsle(mb, dmb, f.x, f.z, top, r, (k + idx) % 4, k * 31 + idx * 7, R, grass, rock);
+      const rim = floatIsle(mb, dmb, f.x, f.z, top, r, (k + idx) % 4, k * 31 + idx * 7, R, grass, rock); if (k === 0) f.rim = rim;
       // trees, bushes and boulders: tiered pines, round leafy trees, low bushes (only round the edge of the isle with the cool place)
       for (let t = 0; t < 11; t++) { const a = R(k, t + 5) * 6.28, dd = r * (k === 3 ? 0.72 + 0.2 * R(t, k + 2) : 0.15 + 0.72 * R(t, k + 2)); const tx = f.x + Math.cos(a) * dd, tz = f.z + Math.sin(a) * dd, y0 = top + 0.15, sc = 1.2 + R(t, k) * 1.4, kind = Math.floor(R(t, k + 60) * 4);
         if (kind === 0) { dmb.cyl(tx, y0, tz, 0.3 * sc, 0.22 * sc, 2.2 * sc, 6, C('#5a3e2a')); for (let q = 0; q < 3; q++) dmb.cone(tx, y0 + (1.6 + q * 1.5) * sc, tz, (2.4 - q * 0.65) * sc, (2.6 - q * 0.3) * sc, 7, shadeC(C('#3f6b3c'), 0.85 + q * 0.07 + R(t, q) * 0.08)); }
@@ -433,9 +433,7 @@ function buildLand(gl, st, T, I, idx) {
     const f3 = fl[3], o3 = [f3.x - dx * 11 * DS, f3.y, f3.z - dz * 11 * DS];
     mb.push(o3, rot, DS); dmb.push(o3, rot, DS); buildPlace(mb, dmb, I.place, 22, 18, s, R, false); mb.pop(); dmb.reset();
     // Tobin the balloon merchant: his hot air balloon is tied to the first isle, over its edge, bobbing (js/lorinix.js draws it)
-    { const f0 = fl[0], a = I.dir * 1.57 + 2.2, rr = f0.r * 0.62, bx = f0.x + Math.cos(a) * rr, bz = f0.z + Math.sin(a) * rr, an = [f0.x + Math.cos(a) * rr * 0.55, f0.y, f0.z + Math.sin(a) * rr * 0.55];
-      mb.cyl(an[0], an[1] - 0.3, an[2], 0.35, 0.3, 1.6, 8, C('#6a4a32')); mb.cyl(an[0], an[1] + 1.1, an[2], 0.42, 0.42, 0.25, 8, C('#4a3424'));
-      s.merchant = { p: [bx, f0.y + 3.4, bz], anchor: [an[0], an[1] + 1.2, an[2]], yaw: Math.atan2(f0.x - bx, f0.z - bz) }; }
+    { const f0 = fl[0]; s.merchant = balloonSpot(mb, f0.rim, f0.x, f0.z, I.dir * 1.57 + 2.2, C); }
     const hiF = fl[N - 1];
     s.spots.push({ kind: I.place, name: I.placeName, p: [f3.x, f3.y + 2, f3.z] }, { kind: 'summit', name: 'Highest isle', p: [hiF.x, hiF.y + 2, hiF.z] }, { kind: 'lift', name: 'Elevator', p: [cx + 6, base + 2, cz] });
     s.signs.push({ p: [f3.x, f3.y + 12, f3.z], t: I.placeName });
@@ -765,6 +763,14 @@ function buildPlace(mb, dmb, kind, L, W, s, R, onCliff) {
 // Kept off the beach, the landmark's own foot and its elevator, so everything you need to walk to stays reachable.
 // one floating isle: a grassy top with a ragged outline, a dirt lip, then a jagged layered rock underside that narrows
 // to a point, with a few rock stalactites and roots hanging off it. shape 0 = deep cone, 1 = bowl, 2 = thin slab, 3 = long drip
+// where Tobin's balloon hangs: just off an island's edge, tied with a short rope to a post at the rim
+function balloonSpot(mb, rim, cx, cz, a, C) {
+  let e = rim[0], bd = 9; for (const q of rim) { const d = Math.abs(((Math.atan2(q[2] - cz, q[0] - cx) - a) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (d < bd) { bd = d; e = q; } }
+  const dx = e[0] - cx, dz = e[2] - cz, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, an = [cx + dx * 0.95 - uz * 2.5, e[1], cz + dz * 0.95 + ux * 2.5];
+  mb.cyl(an[0], an[1] - 0.3, an[2], 0.35, 0.3, 1.9, 8, C('#6a4a32')); mb.cyl(an[0], an[1] + 1.4, an[2], 0.42, 0.42, 0.25, 8, C('#4a3424'));
+  const p = [e[0] + ux * 5.5, e[1] + 2.4, e[2] + uz * 5.5];
+  return { p, anchor: [an[0], an[1] + 1.5, an[2]], yaw: Math.atan2(cx - p[0], cz - p[2]) };
+}
 function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
   const rock = mixC(mixC(rock0, hex('#a89a86'), 0.55), hex('#ffffff'), 0.08), M = 30, P = [R(sd, 1) * 6.28, R(sd, 2) * 6.28, R(sd, 3) * 6.28], dirt = hex('#6b4a32'), dirt2 = hex('#58402c'), band = shadeC(rock, 0.78);
   const out = i => { const a = i / M * 6.283; return 1 + 0.1 * Math.sin(2 * a + P[0]) + 0.07 * Math.sin(3 * a + P[1]) + 0.045 * Math.sin(5 * a + P[2]) + (R(i, sd + 4) - 0.5) * 0.06; };

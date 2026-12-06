@@ -147,8 +147,8 @@ function buildLorinix(gl, st, T, game) {
     const pe = [188, y0, 0], he = [H0.x - H0.r * 0.6, H0.top + 1.5, H0.z], pw = [-188, y0, 0], k0 = [K[0].x, K[0].top + 1.5, K[0].z];
     Hp.pad(pe, 0, 'Shooting elevator: to the Home Islands'); Hp.lift(pe, [[pe[0], pe[1] + 2, pe[2]], [pe[0], pe[1] + 30, pe[2]], ...Hp.arc([pe[0], pe[1] + 30, pe[2]], [he[0], he[1] + 6, he[2]], 60), he]);
     Hp.pad(pw, 0, 'Shooting elevator: to the Floating Rocks'); Hp.lift(pw, [[pw[0], pw[1] + 2, pw[2]], [pw[0], pw[1] + 30, pw[2]], ...Hp.arc([pw[0], pw[1] + 30, pw[2]], [k0[0], k0[1] + 6, k0[2]], 60), k0]);
-    // Tobin's balloon, tied up by the north edge
-    mb.cyl(-8, top + 0.1, -186, 0.35, 0.3, 1.6, 8, C('#6a4a32')); s.merchant = { p: [0, top + 3.6, -178], anchor: [-8, top + 1.6, -186], yaw: 0, home: true };
+    // Tobin's balloon, tied up just off the north edge
+    s.merchant = Object.assign(balloonSpot(mb, rim, P.x, P.z, -Math.PI / 2, C), { home: true });
     s.signs.push({ p: [0, y0 + 4, 12], t: 'Floating Plaza' });
     s.spots.push({ kind: 'plaza', name: 'Floating Plaza', p: [0, y0 + 1.5, 0] }, { kind: 'lift', name: 'Elevator to the Home Islands', p: [pe[0] - 6, y0 + 1.5, 0] }, { kind: 'lift', name: 'Elevator to the Floating Rocks', p: [pw[0] + 6, y0 + 1.5, 0] });
     s.mesh = mb.build(gl); s.deco = dmb.build(gl); s.clear = cl.build(gl); st.grid.add(mb.tris, s); out.push(s);
@@ -263,7 +263,7 @@ const Lorinix = window.Lorinix = {
     // who's close enough to talk to
     let best = null, bd = 1e9;
     if (!gm.realm && !gm.cave) {
-      for (const s of gm.landmarks || []) if (s && s.merchant) { const m = s.merchant, d = Math.hypot(me[0] - m.p[0], me[1] - m.p[1], me[2] - m.p[2]); if (d < 13 && d < bd) { bd = d; best = { who: 'tobin', p: m.p, home: !!m.home }; } }
+      for (const s of gm.landmarks || []) if (s && s.merchant) { const m = s.merchant, d = Math.hypot(me[0] - m.p[0], me[1] - m.p[1], me[2] - m.p[2]); if (d < 17 && d < bd) { bd = d; best = { who: 'tobin', p: m.p, home: !!m.home }; } }
       if (lor) for (const n of lor.band) { const d = Math.hypot(me[0] - n.p[0], me[1] - n.p[1] - 1, me[2] - n.p[2]); if (d < 10 && d < bd) { bd = d; best = { who: n.who, p: n.p }; } }
     }
     if (Talk.on && this.talking && this.talking.p) { const p = this.talking.p; if (Math.hypot(me[0] - p[0], me[2] - p[2]) > 26) Talk.close(); }
@@ -372,9 +372,9 @@ const Lorinix = window.Lorinix = {
     // Tobin and his balloon wherever there's one tied up
     for (const s of game.landmarks || []) { const m = s && s.merchant; if (!m || !vis(m.p[0], m.p[2], 2500, 30)) continue;
       const y = m.p[1] + Math.sin(t * 0.9 + m.p[0]) * 0.5, sw = Math.sin(t * 0.6 + m.p[2]) * 0.035, P0 = [m.p[0], y, m.p[2]];
-      G.draw(M.balloon, M4.model(P0, M4.mul3(M4.rotY(m.yaw + t * 0.05), M4.rotZ(sw)), 1));
+      G.draw(M.balloon, M4.model(P0, M4.mul3(M4.rotY(m.yaw), M4.rotZ(sw)), 1));
       G.draw(M.tobin, M4.model([P0[0], y + 1.75 + Math.abs(Math.sin(t * 2.2)) * 0.06, P0[2]], M4.rotY(face(P0)), 1));
-      const k = [P0[0] - 1.2, y + 0.3, P0[2] - 1.2], d = [k[0] - m.anchor[0], k[1] - m.anchor[1], k[2] - m.anchor[2]], L = Math.hypot(...d); G.draw(M.rope, M4.model(m.anchor, M4.aim(d), [0.045, L, 0.045])); }
+      const ax = m.anchor[0] - P0[0], az = m.anchor[2] - P0[2], al = Math.hypot(ax, az) || 1, k = [P0[0] + ax / al * 1.3, y + 0.4, P0[2] + az / al * 1.3], d = [k[0] - m.anchor[0], k[1] - m.anchor[1], k[2] - m.anchor[2]], L = Math.hypot(...d); G.draw(M.rope, M4.model(m.anchor, M4.aim(d), [0.045, L, 0.045])); }
     const lor = game.lor; if (!lor) return;
     this.drawSea(game, G, game.cam); G.mat(0, 0, 0); G.tex(0);
     // the Storm Band, turned to face you, gently bobbing
