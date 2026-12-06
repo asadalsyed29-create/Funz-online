@@ -29,7 +29,7 @@ function buildCloudModels(gl, N) {
   };
   out.cumulus = [0, 1, 2].map(v => make(put => { const W = 70 + R(v, 1) * 40; heap(put, 0, 0, 0, W, 45 + R(v, 2) * 20, W * 0.6, 30, v * 13); heap(put, W * 0.45, 0, 8, W * 0.45, 30, W * 0.35, 12, v * 13 + 5); }));
   out.congestus = [0, 1].map(v => make(put => { heap(put, 0, 0, 0, 70, 50, 50, 22, v * 7 + 40); heap(put, 5, 40, 0, 48, 60, 38, 22, v * 7 + 41); heap(put, -4, 95, 3, 32, 45, 28, 16, v * 7 + 42); }));
-  if (window.NAUTIC_BETA) { // beta: real cumulus shapes. A flat grey base, a wide body, and lumpy cauliflower turrets of different heights on top
+  if (window.NAUTIC_NEW) { // real cumulus shapes. A flat grey base, a wide body, and lumpy cauliflower turrets of different heights on top
     const cauli = (put, seed, W, D, H, nT, dark = 0) => {
       const r = k => R(k, seed);
       for (let k = 0; k < 26; k++) { const u = r(k) * 2 - 1, w = r(k + 40) * 2 - 1; if (u * u + w * w > 1) continue; put(u * W, r(k + 80) * H * 0.08, w * D, Math.min(W, D) * (0.26 + r(k + 120) * 0.12), 0.28 - dark, 0.85); } // flat base
@@ -94,7 +94,7 @@ function plumePuffs(pl, t) {
 }
 // put the puffs of all clouds near the camera into a particle buffer, far ones first
 function fillClouds(out, list, eye, tint, flash, maxN) {
-  const P = []; let n = 0; const NX = !!window.NAUTIC_BETA; // beta: lumpy cauliflower puffs and flat cloud bases
+  const P = []; let n = 0; const NX = !!window.NAUTIC_NEW; // lumpy cauliflower puffs and flat cloud bases
   for (const cl of list) {
     const pf = cl.puffs, mY = pf.mY ?? (pf.mY = (() => { let m = 1e9; for (let i = 1; i < pf.length; i += 6) m = Math.min(m, pf[i]); return m; })()), c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
     for (let i = 0; i < pf.length; i += 6) {

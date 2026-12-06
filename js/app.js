@@ -238,12 +238,12 @@
   const Extra = { look: 1, photo: false, closeAll() { ['friendsBox', 'setBox'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); }); } };
   try { Extra.look = Math.max(0.4, Math.min(2.2, +localStorage.getItem('funz.look') || 1)); } catch (e) {}
   Extra.setPhoto = on => {
-    if (!window.NAUTIC_BETA || Extra.photo === on) return; Extra.photo = on;
+    if (!window.NAUTIC_NEW || Extra.photo === on) return; Extra.photo = on;
     document.body.classList.toggle('photo', on);
     if (on) { BigMap.close(); Extra.closeAll(); const h = $('photoHint'); h.classList.remove('hidden'); clearTimeout(Extra.hintT); Extra.hintT = setTimeout(() => h.classList.add('hidden'), 2200); }
   };
   let spaceTravel = null;
-  if (window.NAUTIC_BETA) {
+  if (window.NAUTIC_NEW) {
     if (window.NAUTIC_GC) document.body.classList.add('beta');
     const col = document.createElement('div'); col.id = 'sideBtns2';
     col.innerHTML = '<button id="mapBtn" title="Map (G)"></button><button id="friendsBtn" title="Friends"></button><button id="photoBtn" title="Photo mode (P)"></button><button id="setBtn" title="Settings"></button><button id="updBtn" title="Updates"></button>';
@@ -693,8 +693,8 @@
 
   async function play(server, region) {
     const name = myName(); if (!name) return;
-    region = window.NAUTIC_BETA && region && REGIONS[region] && REGIONS[region].built && region !== 'berekor' ? region : null;
-    VOLCANO.on = !!window.NAUTIC_BETA && !region;
+    region = window.NAUTIC_NEW && region && REGIONS[region] && REGIONS[region].built && region !== 'berekor' ? region : null;
+    VOLCANO.on = !!window.NAUTIC_NEW && !region;
     saveKey = (server ? 'srvworld.' + server.id : 'world5') + (region ? '.' + region : '');
     Sound.start();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -803,7 +803,7 @@
     if (G.test) { const id = G.server.mods[0] ? G.server.mods[0].id : ''; G.running = false; G.game.mods = null; location.href = 'modmaker/?app=1&open=' + encodeURIComponent(id); return; }
     if (!G.test) saveWorld(); clearInterval(modTimer); if (G.game) G.game.mods = null; modSig = ''; G.running = false; Net.leave(); if (G.game) G.game.fpv = null; G = null;
     ['hud', 'chat', 'touch', 'buildToggle', 'bag', 'adminPanel'].forEach(id => $(id).classList.add('hidden'));
-    if (window.NAUTIC_BETA) { BigMap.close(); Extra.closeAll(); Extra.setPhoto(false); }
+    if (window.NAUTIC_NEW) { BigMap.close(); Extra.closeAll(); Extra.setPhoto(false); }
     document.body.classList.remove('building', 'showPeople');
     $('chatLog').textContent = '';
     const o = $('ov').getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, 9999, 9999);
@@ -1604,9 +1604,9 @@
     if (window.NAUTIC_GC && k === 'u') { unbuckle(); return; }
     if (k === 'n') { toggleNail(); return; }
     if (k === 'm') { $('musicBtn').click(); return; }
-    if (window.NAUTIC_BETA && k === 'g') { BigMap.toggle(); return; }
-    if (window.NAUTIC_BETA && k === 'p') { Extra.setPhoto(!Extra.photo); return; }
-    if (window.NAUTIC_BETA && e.key === 'Escape' && Extra.photo) { Extra.setPhoto(false); return; }
+    if (window.NAUTIC_NEW && k === 'g') { BigMap.toggle(); return; }
+    if (window.NAUTIC_NEW && k === 'p') { Extra.setPhoto(!Extra.photo); return; }
+    if (window.NAUTIC_NEW && e.key === 'Escape' && Extra.photo) { Extra.setPhoto(false); return; }
     if (k === ' ') e.preventDefault();
     keys.add(k);
   });
@@ -1631,7 +1631,7 @@
     const d = drags.get(e.pointerId); drags.delete(e.pointerId); if (!d || !G || !G.myId) return;
     if (d.moved > 6 || e.type === 'pointercancel') return;
     if (Extra.photo) { Extra.setPhoto(false); return; }
-    if (window.NAUTIC_BETA && G.game.miniBox && Math.hypot(e.clientX - G.game.miniBox[0], e.clientY - G.game.miniBox[1]) < G.game.miniBox[2]) { BigMap.open(); return; }
+    if (window.NAUTIC_NEW && G.game.miniBox && Math.hypot(e.clientX - G.game.miniBox[0], e.clientY - G.game.miniBox[1]) < G.game.miniBox[2]) { BigMap.open(); return; }
     if (!G.building && modClick(e.clientX, e.clientY)) return;
     if (e.pointerType === 'mouse') edit(e.clientX, e.clientY, d.btn === 2 || e.shiftKey);
     else if (G.building) edit(e.clientX, e.clientY, curTool() === 0);

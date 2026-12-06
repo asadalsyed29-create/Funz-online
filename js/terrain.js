@@ -2,7 +2,7 @@
 const SEA = 0, LIMIT = 8000, CHUNK = 64, CELL = 4, CN = CHUNK / CELL;
 const STATION = { x: 640, z: -420, ground: 10, R: 60 };
 // the one volcano: a tall cone with a lava lake in its crater
-const VOLCANO = { x: -560, z: 2600, R: 430, rim: 60, top: 165, lava: 128, on: typeof window !== 'undefined' && !!window.NAUTIC_BETA };
+const VOLCANO = { x: -560, z: 2600, R: 430, rim: 60, top: 165, lava: 128, on: typeof window !== 'undefined' && !!window.NAUTIC_NEW };
 let SPAWN_H = 6; let REGION_NOW = null; // the travel region being played (null = Berekor) // set from the land around the plaza when the world is made
 
 const BIOMES = {
