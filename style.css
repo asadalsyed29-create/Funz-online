@@ -374,3 +374,35 @@ body.beta .mBtn.on{background:linear-gradient(#ffe86a,#f0b020);color:#3a2600}
 body.beta .xPanel .aHead .iconBtn,body.beta #bag .aHead .iconBtn{background:linear-gradient(#ff7a7a,#c0283a);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.6);box-shadow:0 3px 0 rgba(0,0,0,.3)}
 body.beta .xSeg button.on,body.beta .hTabs button.on{background:linear-gradient(#ffe86a,#f0b020);color:#3a2600;box-shadow:0 3px 0 #8a5a10}
 body.beta button.big{background:linear-gradient(170deg,#5ff0c8,#1a9a7a);border:2px solid rgba(255,255,255,.5);box-shadow:0 5px 0 #0a5a48,0 0 18px rgba(72,214,172,.4);color:#04241a}
+
+/* ---- ship menus (hangar, decorate, build): a big 3D preview, stats, and 3D pictures of every ship ---- */
+.xPanel.shipMenu{width:min(860px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow:auto;background:linear-gradient(180deg,rgba(14,20,34,.94),rgba(10,14,24,.96));border:1px solid rgba(160,190,230,.22)}
+.shipMenu .hMain{display:flex;gap:12px;margin:8px 0 10px;align-items:stretch}
+.shipMenu .hPrev{flex:1.6;min-width:0;border-radius:10px;overflow:hidden;border:1px solid rgba(160,190,230,.2);background:#11151e;cursor:grab}
+.shipMenu .hPrev canvas{display:block;width:100%;height:auto;aspect-ratio:640/300;touch-action:none}
+.shipMenu .hInfo{flex:1;min-width:190px;display:flex;flex-direction:column;gap:7px;color:#dfe6f2}
+.shipMenu .hName{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(160,190,230,.18);padding-bottom:5px}
+.shipMenu .hName b{font:700 21px Georgia,serif;color:#fff}
+.shipMenu .hName span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb4d4}
+.shipMenu .hStat{display:grid;grid-template-columns:58px 1fr 64px;align-items:center;gap:8px;font-size:12px}
+.shipMenu .hStat span{color:#9fb4d4}
+.shipMenu .hStat i{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.shipMenu .hStat u{display:block;height:100%;background:linear-gradient(90deg,#4f86d8,#8fd0ff)}
+.shipMenu .hStat em{font-style:normal;text-align:right;color:#fff}
+.shipMenu .hRooms{margin:2px 0;font-size:12px;line-height:1.45;color:#b9c6da}
+.shipMenu .hAct{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.shipMenu .hAct .hCoins{margin-right:auto}
+.shipMenu button.mini.buy{background:#e8b83a;color:#241800;font-weight:700}
+.shipMenu .hGrid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+.shipMenu .hCard{cursor:pointer;padding:6px;background:rgba(255,255,255,.04);border:1px solid rgba(160,190,230,.14);border-radius:9px;font:inherit}
+.shipMenu .hCard.own{background:rgba(122,224,106,.06);border-color:rgba(122,224,106,.45)}
+.shipMenu .hCard.sel{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff inset}
+.shipMenu .hCard canvas{width:100%;height:auto;aspect-ratio:192/120;border-radius:6px;background:#11151e}
+.shipMenu .hCard b{font:700 13px Georgia,serif}
+.shipMenu .hCard:disabled{opacity:.45}
+@media (max-width:640px),(max-height:480px){.shipMenu .hMain{flex-direction:column}.shipMenu .hInfo{min-width:0}}
+#placeBar{position:absolute;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(10,14,24,.85);border:1px solid rgba(160,190,230,.25);color:#fff;pointer-events:auto;z-index:6}
+#placeBar.hidden{display:none}
+#placeBar span{font:700 14px Georgia,serif;margin-right:4px}
+#beamBtn{background:linear-gradient(#b89aff,#7a52e8)!important;border-color:#3e2690!important;box-shadow:0 3px 0 #3e2690!important;color:#fff!important}
+#stBtn{background:linear-gradient(#8fd0ff,#4f86d8)!important;border-color:#1d3e7a!important;box-shadow:0 3px 0 #1d3e7a!important;color:#06142e!important}

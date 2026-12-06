@@ -1,6 +1,6 @@
 // Surface textures, painted by code when the game starts (so nothing to download).
 // Each layer is a tiling square: red = brightness detail (128 = no change), green = height (for bumps).
-const TEX_LAYERS = ['grass', 'sand', 'snow', 'rock', 'bark', 'leaves', 'planks', 'bricks', 'metal', 'roof', 'plaster', 'dirt'];
+const TEX_LAYERS = ['grass', 'sand', 'snow', 'rock', 'bark', 'leaves', 'planks', 'bricks', 'metal', 'roof', 'plaster', 'dirt', 'hull', 'deck'];
 function makeTextureLayers(S, only) {
   const out = new Uint8Array(S * S * 4 * (only == null ? TEX_LAYERS.length : 1));
   let seed = 1234567 + (only || 0) * 7919;
@@ -51,6 +51,22 @@ function makeTextureLayers(S, only) {
       else if (name === 'roof') { const row = Math.floor(v * 8), tu = (u * 8 + (row % 2) * 0.5) % 1, tv = (v * 8) % 1, n = fbm(u, v, 16, 2, 16);
         d = 0.7 + tv * 0.35 + n * 0.1 + (lat[(row * 17 + Math.floor(u * 8 + (row % 2) * 0.5) * 3) & 4095] - 0.5) * 0.12; h = tv; if (tu < 0.05) { d *= 0.75; h *= 0.5; } }
       else if (name === 'plaster') { const n = fbm(u, v, 16, 4, 17); d = 0.92 + n * 0.12; h = n; }
+      else if (name === 'hull') { // ship plating: panels of different sizes, recessed seams, rivet rows, faint wear
+        const cols = [0, 0.18, 0.43, 0.61, 0.82, 1], ci = cols.findIndex((c, k) => u >= c && u < cols[k + 1]), cu = (u - cols[ci]) / (cols[ci + 1] - cols[ci]);
+        const rows = 3 + (ci % 3), sh = lat[(ci * 37) & 4095] * 0.5, rv = (v * rows + sh) % 1, ri = Math.floor(v * rows + sh), n = fbm(u, v, 16, 4, 21), g = fbm(u, v, 4, 3, 22);
+        const ed = Math.min(cu * (cols[ci + 1] - cols[ci]), (1 - cu) * (cols[ci + 1] - cols[ci]), rv / rows, (1 - rv) / rows);
+        const pb = (lat[(ci * 13 + ri * 71) & 4095] - 0.5) * 0.045, streak = Math.max(0, fbm(u * 0.4, v * 3, 8, 2, 23) - 0.55) * 0.5;
+        d = 0.96 + pb + (n - 0.5) * 0.07 - streak * 0.3 - Math.max(0, 0.45 - g) * 0.12; h = 0.62 + (n - 0.5) * 0.06;
+        if (ed < 0.003) { d = 0.74; h = 0.25; } else if (ed < 0.007) { d *= 1.03; h = 0.55; }
+        const rx = cu * (cols[ci + 1] - cols[ci]), ry = rv / rows, near = Math.min(Math.abs(rx - 0.016), Math.abs((cols[ci + 1] - cols[ci]) - rx - 0.016));
+        if (near < 0.0045 && ((ry * 60) % 1) < 0.28) { d = 1.18; h = 0.95; }
+        if (ci === 2 && ri === 1 && cu > 0.2 && cu < 0.8 && rv > 0.35 && rv < 0.65 && ((cu * 14) % 1) < 0.5) { d *= 0.78; h = 0.4; } } // a vent grille
+      else if (name === 'deck') { // floor plates with raised tread, bolts and scuffs
+        const pu = (u * 2) % 1, pv = (v * 2) % 1, seam = pu < 0.01 || pv < 0.01 || pu > 0.99 || pv > 0.99, n = fbm(u, v, 16, 3, 24);
+        const a = (u * 24 + v * 24) % 1, b = (u * 24 - v * 24 + 100) % 1, tread = (Math.abs(a - 0.5) < 0.1 && ((v * 12 + u * 12) % 1) < 0.5) || (Math.abs(b - 0.5) < 0.1 && ((v * 12 - u * 12 + 100) % 1) >= 0.5);
+        const bolt = [[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]].some(([x, y]) => Math.hypot(pu - x, pv - y) < 0.022);
+        d = 0.92 + (n - 0.5) * 0.14 + (tread ? 0.1 : 0) - Math.max(0, fbm(u, v, 6, 2, 25) - 0.6) * 0.4; h = tread ? 0.8 : 0.5;
+        if (seam) { d = 0.42; h = 0.1; } if (bolt) { d = 1.2; h = 1; } }
       else if (name === 'dirt') { const n = fbm(u, v, 16, 4, 18); d = 0.8 + n * 0.3; h = n; }
       D[i] = d; Hh[i] = h;
     }

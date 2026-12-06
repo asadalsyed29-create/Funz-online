@@ -4,8 +4,8 @@
 const GL3_STRIP = s => s.replace(PREC, '').replace('#extension GL_OES_standard_derivatives : enable\n', '');
 const GL3_WORLD_VS = `#include <common>
 #include <shadowmap_pars_vertex>
-uniform float uOutline;varying vec3 vN;varying vec4 vC;varying vec3 vR;varying vec3 vW;
-void main(){vec4 worldPosition=modelMatrix*vec4(position+normal*uOutline,1.0);vW=worldPosition.xyz;vR=vW-cameraPosition;vN=mat3(modelMatrix)*normal;vC=color;
+uniform float uOutline;varying vec3 vN;varying vec4 vC;varying vec3 vR;varying vec3 vW;varying vec3 vO;varying vec3 vON;
+void main(){vO=position;vON=normal;vec4 worldPosition=modelMatrix*vec4(position+normal*uOutline,1.0);vW=worldPosition.xyz;vR=vW-cameraPosition;vN=mat3(modelMatrix)*normal;vC=color;
   vec3 transformedNormal=normalMatrix*normal;gl_Position=projectionMatrix*viewMatrix*worldPosition;
   #include <shadowmap_vertex>
 }`;
@@ -31,7 +31,7 @@ function gl3WorldFS() {
   return s;
 }
 const GL3_TEXFN = `precision highp sampler2DArray;
-uniform sampler2DArray uTexA;uniform float uTexOn;
+uniform sampler2DArray uTexA;uniform float uTexOn;varying vec3 vO;varying vec3 vON;uniform float uObj;uniform mat3 uObjR;
 // each sample also carries the slope of the surface bumps (blue/alpha); B gathers them as a world-space nudge for the normal
 vec3 B;
 vec4 tpl(float L,vec3 p,vec3 w,float sc){vec4 a=texture(uTexA,vec3(p.zy*sc,L)),b=texture(uTexA,vec3(p.xz*sc,L)),c=texture(uTexA,vec3(p.xy*sc,L));
@@ -41,10 +41,10 @@ vec4 tBark(vec3 p,vec3 w,float sc){vec2 q=vec2(p.x*0.8+p.z*0.6,p.y*0.3);vec4 a=t
 vec3 perturbN(vec3 sp,vec3 sn,vec2 dh){vec3 sx=dFdx(sp),sy=dFdy(sp);vec3 r1=cross(sy,sn),r2=cross(sn,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dh.x*r1+dh.y*r2);return normalize(abs(det)*sn-g);}
 float gRock=0.0;
 vec3 texDet(vec3 c,inout vec3 n,float dist){
-  vec3 W=vW;vec3 w=pow(abs(n),vec3(4.0));w/=(w.x+w.y+w.z);
+  vec3 W=uObj>0.5?vO:vW;vec3 nn=uObj>0.5?normalize(vON):n;vec3 w=pow(abs(nn),vec3(4.0));w/=(w.x+w.y+w.z);
   float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+0.001);
   vec4 t=vec4(0.5,0.5,0.5,0.5);float bk=1.0;B=vec3(0.0);
-  if(uTex>9.5){float L=uTex-10.0;t=tpl(L,W,w,L<0.5?0.42:L<1.5?0.28:L<2.5?0.3:L<3.5?0.2:L<4.5?0.6:L<5.5?0.5:L<6.5?0.45:L<7.5?0.42:L<8.5?0.3:L<9.5?0.5:L<10.5?0.4:0.35);
+  if(uTex>9.5){float L=uTex-10.0;t=tpl(L,W,w,L<0.5?0.42:L<1.5?0.28:L<2.5?0.3:L<3.5?0.2:L<4.5?0.6:L<5.5?0.5:L<6.5?0.45:L<7.5?0.42:L<8.5?0.3:L<9.5?0.5:L<10.5?0.4:L<11.5?0.35:L<12.5?0.32:0.45);
   }else if(uTex<1.5){
     float wSnow=smoothstep(0.8,0.9,mn);
     float wSand=smoothstep(0.1,0.22,c.r-c.b)*smoothstep(0.6,0.75,c.r)*(1.0-wSnow);
@@ -70,7 +70,7 @@ vec3 texDet(vec3 c,inout vec3 n,float dist){
     else t=tpl(10.0,W,w,0.4);
   }else{t=tpl(8.0,W,w,0.2);bk=0.9;}
   float fade=1.0-smoothstep(80.0,300.0,dist);
-  vec3 nb=B-n*dot(B,n);n=normalize(n-nb*bk*1.3*fade);
+  vec3 Bw=uObj>0.5?uObjR*B:B;vec3 nb=Bw-n*dot(Bw,n);n=normalize(n-nb*bk*1.3*fade);
   float m=mix(1.0,t.r*2.0,fade*0.62+0.12)*(1.0+(n2(W.xz*0.03)-0.5)*0.16);
   return vec3(m);}
 `;
@@ -187,7 +187,7 @@ class GL3 {
   begin(S) {
     this.S = S; this.order = 0; this.layer = 0; this.blendOn = false; this.depthOn = true; this.fogOver = null;
     this.used[0] = this.used[1] = 0; this.wUsed = 0; this.bUsed = 0; this.pUsed = 0; this.skyOn = false;
-    this.st = { toon: 0, rim: 0, spec: 0.18, tex: 0, flat: 1 };
+    this.st = { toon: 0, rim: 0, spec: 0.18, tex: 0, flat: 1, obj: 0 };
     this.lastTris = this.tris; this.tris = 0; this.calls = 0;
     const U = this.U;
     U.uSun.value.fromArray(S.sun); U.uSunC.value.fromArray(S.sunC); U.uSky.value.fromArray(S.sky); U.uGround.value.fromArray(S.ground);
@@ -214,6 +214,9 @@ class GL3 {
     this.skyMesh.visible = !!this.skyOn;
     const c = this.clearCol || [0, 0, 0], R = this.R;
     R.setClearColor(new THREE.Color(c[0], c[1], c[2]), 0);
+    if (this.target) { // a picture for a menu (see Game.shipSnap)
+      R.setRenderTarget(this.target); R.setClearColor(new THREE.Color(c[0], c[1], c[2]), 1); R.clear(); R.render(this.scenes[0], this.cam); R.setRenderTarget(null); return;
+    }
     if (this.composer) {
       this.pass1.enabled = this.used[1] > 0;
       this.composer.render();
@@ -242,6 +245,7 @@ class GL3 {
   mat(toon, rim, spec) { this.st.toon = toon; this.st.rim = rim; this.st.spec = spec; }
   flat(on) { this.st.flat = on ? 1 : 0; }
   tex(t) { this.st.tex = t; }
+  objTex(on) { this.st.obj = on ? 1 : 0; } // textures stick to the model (for things that move, like ships)
   fog(d) { this.fogOver = d === undefined ? null : d; }
   _mesh(geo, mat) {
     const L = this.layer, pool = this.meshPool[L];
@@ -269,11 +273,11 @@ class GL3 {
         uniforms: Object.assign({}, this.lightsU, { uSun: U.uSun, uSunC: U.uSunC, uSky: U.uSky, uGround: U.uGround, uFog: U.uFog, uL: U.uL, uLC: U.uLC,
           uTexA: U.uTexA, uTexOn: U.uTexOn,
           uFogD: { value: 0 }, uAlpha: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uGlow: { value: 0 }, uToon: { value: 0 }, uRim: { value: 0 }, uSpec: { value: 0 },
-          uOutline: { value: 0 }, uOutCol: { value: new T.Vector3(0.1, 0.1, 0.16) }, uTex: { value: 0 }, uFlat: { value: 1 }, uMask: { value: 1 } }) });
+          uOutline: { value: 0 }, uOutCol: { value: new T.Vector3(0.1, 0.1, 0.16) }, uTex: { value: 0 }, uFlat: { value: 1 }, uMask: { value: 1 }, uObj: { value: 0 }, uObjR: { value: new T.Matrix3() } }) });
       this.wMats.push(m);
     }
     const u = m.uniforms, st = this.st;
-    u.uToon.value = st.toon; u.uRim.value = st.rim; u.uSpec.value = st.spec; u.uTex.value = st.tex; u.uFlat.value = st.flat;
+    u.uToon.value = st.toon; u.uRim.value = st.rim; u.uSpec.value = st.spec; u.uTex.value = st.tex; u.uFlat.value = st.flat; u.uObj.value = st.obj || 0;
     u.uFogD.value = this.fogOver == null ? this.S.fogD : this.fogOver;
     return m;
   }
@@ -283,6 +287,7 @@ class GL3 {
     u.uAlpha.value = alpha; if (tint) u.uTint.value.fromArray(tint); else u.uTint.value.set(1, 1, 1); u.uGlow.value = glow; u.uOutline.value = 0;
     u.uMask.value = tr ? 0 : 1; mat.side = THREE.FrontSide; this._blending(mat, tr);
     const o = this._mesh(m.geo, mat); this._setM(o, model);
+    if (this.st.obj && model) u.uObjR.value.set(model[0], model[4], model[8], model[1], model[5], model[9], model[2], model[6], model[10]);
     o.castShadow = !tr && this.layer === 0; o.receiveShadow = true;
     this.tris += m.n / 3; this.calls++;
   }
