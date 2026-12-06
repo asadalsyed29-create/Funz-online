@@ -263,7 +263,7 @@ const Lorinix = window.Lorinix = {
     // who's close enough to talk to
     let best = null, bd = 1e9;
     if (!gm.realm && !gm.cave) {
-      for (const s of gm.landmarks || []) if (s && s.merchant) { const m = s.merchant, d = Math.hypot(me[0] - m.p[0], me[1] - m.p[1], me[2] - m.p[2]); if (d < 17 && d < bd) { bd = d; best = { who: 'tobin', p: m.p, home: !!m.home }; } }
+      for (const s of gm.landmarks || []) if (s && s.merchant) { const m = s.merchant, d = Math.hypot(me[0] - m.p[0], me[1] - m.p[1], me[2] - m.p[2]); if (d < 28 && d < bd) { bd = d; best = { who: 'tobin', p: m.p, home: !!m.home }; } }
       if (lor) for (const n of lor.band) { const d = Math.hypot(me[0] - n.p[0], me[1] - n.p[1] - 1, me[2] - n.p[2]); if (d < 10 && d < bd) { bd = d; best = { who: n.who, p: n.p }; } }
     }
     if (Talk.on && this.talking && this.talking.p) { const p = this.talking.p; if (Math.hypot(me[0] - p[0], me[2] - p[2]) > 26) Talk.close(); }
