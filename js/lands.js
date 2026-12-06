@@ -465,6 +465,7 @@ function buildLand(gl, st, T, I, idx) {
       const c0 = rs[bi].c; ca = (c0[0] - cx) * px + (c0[2] - cz) * pz; cb = (c0[0] - cx) * dx + (c0[2] - cz) * dz; let m = 0; for (const v of rs[bi].ring) m = Math.max(m, (v[0] - c0[0]) * dx + (v[2] - c0[2]) * dz); rIn = m * 0.9 - 5; }
     const d0 = W([ca, deckY, cb + rIn]), mid = W([ca, deckY, cb + rIn + LW * 0.5]);
     mb.push(d0, rot, DS); dmb.push(d0, rot, DS);
+    placeBase(mb, dmb, I.place, L, Wd, R, rockC, () => -26 / DS); // its floor (it had none on the spires, so you fell straight through)
     buildPlace(mb, dmb, I.place, L, Wd, s, R, I.place === 'hangout');
     mb.pop(); dmb.reset();
     for (const sd of [-1, 1]) dmb.caps(W([ca + sd * WW * 0.35, deckY - 1, cb + rIn + LW * 0.75]), W([ca + sd * WW * 0.3, deckY - 26, cb + rIn - 4]), 1.1, 1.4, 6, shadeC(rockC, 0.7)); // braces under the deck
