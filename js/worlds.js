@@ -203,6 +203,7 @@ Terrain.prototype.infoTheme = function (x, z) {
   // the special landmarks stand on a flat round top, built big (js/lands.js)
   let special = null; if (I0 && I0.kind === 'special') { const dd = Math.hypot(x - I0.x, z - I0.z); if (dd < I0.flat) { special = I0.sps.reduce((a, q) => Math.hypot(x - q.x, z - q.z) < Math.hypot(x - a.x, z - a.z) ? q : a); h = Math.max(h, 7 - 3 * smooth(I0.flat * 0.85, I0.flat, dd)); } }
   const kn = this.kindAt(x, z), K = C.kinds[kn], m = Math.max(0, Math.min(1, (h - 2) / 6));
+  if (!special) h = landRelief(N, x, z, e, I0, h);
   let pool = 0;
   if (h > 2 && !special && !I0) {
     if (K.shape === 'hills') h += (N.fbm(x / 260, z / 260, 211, 3) - 0.5) * 2 * K.amp * m;

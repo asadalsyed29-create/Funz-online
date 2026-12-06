@@ -456,7 +456,7 @@ class Game {
       const part = this.B.get(Math.floor(x), Math.floor(y), Math.floor(z));
       if (blocked || (part && PARTS[part.id].cat === 'blocks' && !PARTS[part.id].glass)) { d = Math.max(0.9, s - 0.4); break; }
     }
-    { // landmarks, buildings and other solid meshes: pull the camera in front of them so it never looks through walls or rock
+    if (!window.__freeCam) { // landmarks, buildings and other solid meshes: pull the camera in front of them so it never looks through walls or rock
       const tris = [], G = this.realm ? this.realm.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
       for (const tr of tris) { const tt = rayTri(c.target, dir, tr[0], tr[1], tr[2]); if (tt > 0 && tt < d + 0.3) d = Math.max(0.6, tt - 0.45); }
     }
@@ -593,6 +593,24 @@ class Game {
     const sa = o.sunAngle; let sun = [Math.cos(sa) * 0.5, Math.max(0.2, Math.sin(sa)), 0.55], sl = Math.hypot(...sun);
     let sd = [Math.cos(sa) * 0.6, Math.sin(sa), 0.55], sdl = Math.hypot(...sd);
     if (RL && RL.sunAt) { sun = [RL.sunAt[0] - c.target[0], RL.sunAt[1] - c.target[1], RL.sunAt[2] - c.target[2]]; sl = Math.hypot(...sun) || 1; sd = sun; sdl = sl; } // in space the light comes from the real sun
+    // beta: the other planets hang in the sky where they really are round the sun, turning with the day, and the sun is bigger
+    let pls = null;
+    if (window.NAUTIC_BETA && !RL && typeof SPACE_PLANETS !== 'undefined') {
+      const k = Math.max(0, SPACE_PLANETS.findIndex(q => q.name === ((this.region && REGIONS[this.region] && REGIONS[this.region].planet) || 'Nautara')));
+      const me0 = spacePlanetAt(k), nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      // space frame: e1 toward the sun, ey = the orbit plane's up, e3 across. Sky frame: the sun disc, the pole of the sun's path, across
+      const e1 = nz(me0.map(v => -v)), ey = nz([-e1[0] * e1[1], 1 - e1[1] * e1[1], -e1[2] * e1[1]]), e3 = cr(e1, ey);
+      const f1 = sd.map(v => v / sdl), P0 = [0, 0.15, -1], f2 = nz(P0.map((v, i) => v - f1[i] * dot(P0, f1))), f3 = cr(f1, f2);
+      const toSky = v => { const a = dot(v, e1), b = dot(v, ey), cc = dot(v, e3); return nz([a * f1[0] + b * f2[0] + cc * f3[0], a * f1[1] + b * f2[1] + cc * f3[1], a * f1[2] + b * f2[2] + cc * f3[2]]); };
+      pls = { p: new Float32Array(20), l: new Float32Array(20) };
+      SPACE_PLANETS.forEach((P, j) => {
+        if (j === k) return;
+        const at = spacePlanetAt(j), v = at.map((x, i) => x - me0[i]), dist = Math.hypot(...v);
+        pls.p.set([...toSky(v), Math.max(0.042, Math.min(0.085, P.r / dist * 0.4))], j * 4);
+        pls.l.set([...toSky(at.map(x => -x)), j], j * 4);
+      });
+    }
     // camera directions (for the sky and the particles)
     const f = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]], fl = Math.hypot(...f); f[0] /= fl; f[1] /= fl; f[2] /= fl;
     const rt = [-f[2], 0, f[0]], rl = Math.hypot(...rt) || 1; rt[0] /= rl; rt[2] /= rl;
@@ -612,7 +630,7 @@ class Game {
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
     L.slice(0, this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
     const tanY = Math.tan(this.fov / 2);
-    G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk) });
+    G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk), pls });
     G.clear(fog);
     if (!this.under && !inSt && c.eye[1] >= SEA - 0.2) G.sky();
     if (RL && RL.stars) G.sky();
@@ -676,6 +694,7 @@ class Game {
       else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.far) G.fog(); }
     }
     if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40)) G.draw(s.mesh);
+    if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
       for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); G.fog(); }
