@@ -130,7 +130,7 @@ class GL3 {
     this.sphereGeo = new T.SphereGeometry(1, 32, 20);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.skyMat = new T.ShaderMaterial({ vertexShader: GL3_SKY_VS, fragmentShader: gl3SkyFS(), depthTest: false, depthWrite: false,
-      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime } });
+      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) } } });
     this.skyMesh = new T.Mesh(tg, this.skyMat); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1e9; this.skyMesh.matrixAutoUpdate = false;
     this.scenes[0].add(this.skyMesh);
     this.waterMat = new T.ShaderMaterial({ vertexShader: GL3_WATER_VS, fragmentShader: GL3_STRIP(WATER_FS(true)), vertexColors: true, transparent: true,
@@ -318,6 +318,7 @@ class GL3 {
     const S = this.S, u = this.skyMat.uniforms;
     u.uFwd.value.fromArray(S.fwd); u.uTan.value.set(S.tanX, S.tanY); u.uZen.value.fromArray(S.zenith); u.uHor.value.fromArray(S.horizon);
     u.uSun.value.fromArray(S.sunDisc || S.sun); u.uSunC.value.fromArray(S.sunCol || S.sunC); u.uNight.value = S.night;
+    u.uBeta.value = S.pls ? 1 : 0; if (S.pls) for (let i = 0; i < 5; i++) { u.uPl.value[i].fromArray(S.pls.p, i * 4); u.uPlL.value[i].fromArray(S.pls.l, i * 4); }
     this.skyOn = true;
   }
   water(m, off) {

@@ -710,6 +710,7 @@
     game.resize();
     game.allPartsChanged();
     game.onTouch = () => { prog.add('touched'); questCheck(); };
+    if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
     const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn5', null)) || defaultSpawn();
     const body = game.newBody([spawn[0] + (Math.random() - .5), spawn[1] + 1, spawn[2] + (Math.random() - .5)]);
@@ -1983,10 +1984,11 @@
     $('effects').classList.toggle('hidden', !ct);
 
     G.game.updateCamera(b.p, dt);
+    if (window.Cumulus) Cumulus.tick(G, dt, now);
     let cursor = null;
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));
-    if (!NO_RENDER) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
+    if (!NO_RENDER) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, cu: window.Cumulus, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
     requestAnimationFrame(loop);
   }
 })();

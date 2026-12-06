@@ -757,6 +757,32 @@ function buildPlace(mb, dmb, kind, L, W, s, R, onCliff) {
   }
 }
 
+// the ground of a landmark island isn't flat: rolling hills, sharp ridges, tall rock pillars and ravines cut down to the water.
+// Kept off the beach, the landmark's own foot and its elevator, so everything you need to walk to stays reachable.
+function landRelief(N, x, z, e, I0, h) {
+  if (!I0 || e <= 0.04 || I0.kind === 'special' || I0.kind === 'plaza' || I0.kind === 'hub') return h;
+  const r = Math.hypot(x - I0.x, z - I0.z), foot = (I0.LR || 0) * (I0.kind === 'floating' ? 0 : 1.05) + 34;
+  const dir = LAND_DIRS[I0.dir || 0], px = I0.x + dir[0] * ((I0.LR || 0) + 14), pz = I0.z + dir[1] * ((I0.LR || 0) + 14);
+  const keep = Math.min(smooth(foot, foot + 60, r), smooth(40, 90, Math.hypot(x - px, z - pz)), smooth(12, 70, Math.hypot(x - I0.x, z - I0.z) - (I0.kind === 'floating' ? 0 : 1e9)) || 1, smooth(0.04, 0.22, e));
+  if (keep <= 0) return h;
+  const sd = (I0.id || '').length * 7 + Math.round(I0.x * 0.013) % 97; let add = 0;
+  // hills and ridges
+  add += (N.fbm(x / 230, z / 230, 240 + sd, 3) - 0.42) * 26;
+  const rg = 1 - Math.abs(2 * N.fbm(x / 180 + 9, z / 180, 241 + sd, 3) - 1); add += rg * rg * rg * 38;
+  // tall rock pillars, each its own height and width, with a ledge or two
+  const S = 170, ci = Math.floor(x / S), cj = Math.floor(z / S);
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+    if (N.hash(i, j, 250 + sd) > 0.42) continue;
+    const qx = (i + 0.2 + N.hash(i, j, 251) * 0.6) * S, qz = (j + 0.2 + N.hash(i, j, 252) * 0.6) * S, R0 = 14 + N.hash(i, j, 253) * 18, H0 = 40 + N.hash(i, j, 254) * 90;
+    const d = Math.hypot(x - qx, z - qz) * (1 + 0.18 * Math.sin(Math.atan2(z - qz, x - qx) * 5 + i)), t = smooth(R0 + 5, R0 - 1, d);
+    if (t > 0) { const ledge = smooth(R0 * 0.55, R0 * 0.35, d); add = Math.max(add, H0 * (0.62 + 0.38 * ledge) * t + (N.v(x / 6, z / 6, 255) - 0.5) * 3 * t); }
+  }
+  h += add * keep;
+  // ravines: narrow winding dry cracks with steep sides and a stony floor just above the sea
+  const rv = Math.abs(N.fbm(x / 320, z / 320, 260 + sd, 3) - 0.5), w = 0.018;
+  if (rv < w * 1.6) { const k = smooth(w * 1.6, w * 0.5, rv) * keep; h = h + (2.2 + (N.v(x / 9, z / 9, 262) - 0.5) * 1.2 - h) * k; }
+  return h;
+}
 // Berekor's land when every island is a landmark (owner only): the plaza island is the old mainland round the
 // plaza, cut round with a beach; everywhere else is sea with the giant landmark islands in it
 Terrain.prototype.infoBerekorLands = function (x, z) {
@@ -772,6 +798,7 @@ Terrain.prototype.infoBerekorLands = function (x, z) {
     return o;
   }
   let h = e > 0 ? 1.7 + 3.5 * smooth(0, 0.3, e) + (N.fbm(x / 60, z / 60, 207, 2) - 0.5) * 1.6 * smooth(0, 0.1, e) : Math.max(-36, e * 90);
+  h = landRelief(N, x, z, e, I0, h);
   let lmk = false;
   if (I0 && I0.H) { const p = landProfile(I0, Math.hypot(x - I0.x, z - I0.z), N, x, z); if (p > h && p > 0.5) { h = p; lmk = p > 6; } }
   let b;

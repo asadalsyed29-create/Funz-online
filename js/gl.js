@@ -222,16 +222,37 @@ void main(){vec2 p=vUV;float r=length(p),a=0.0,s=vS,add=0.0;vec3 col=vC.rgb;
 // The sky: a soft gradient, the sun, the moon and stars at night.
 const SKY_VS = `attribute vec3 aP;varying vec2 vP;void main(){vP=aP.xy;gl_Position=vec4(aP.xy,0.9999,1.0);}`;
 const SKY_FS = PREC + `varying vec2 vP;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uSun;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uSunC;uniform float uNight;uniform float uTime;
+uniform float uBeta;uniform vec4 uPl[5];uniform vec4 uPlL[5];
 float h3(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float pn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void plCol(int i,out vec3 A,out vec3 B,out vec3 R){
+  if(i==0){A=vec3(0.06,0.22,0.5);B=vec3(0.3,0.5,0.24);R=vec3(0.42,0.66,1.0);}
+  else if(i==1){A=vec3(0.06,0.42,0.55);B=vec3(0.88,0.82,0.6);R=vec3(0.37,0.94,0.94);}
+  else if(i==2){A=vec3(0.1,0.08,0.08);B=vec3(0.28,0.19,0.15);R=vec3(1.0,0.48,0.23);}
+  else if(i==3){A=vec3(0.8,0.87,0.95);B=vec3(0.52,0.68,0.88);R=vec3(0.81,0.89,1.0);}
+  else{A=vec3(0.58,0.57,0.54);B=vec3(0.4,0.42,0.47);R=vec3(0.72,0.72,0.78);}}
 void main(){vec3 d=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);
   float t=pow(1.0-max(d.y,0.0),3.2);vec3 c=mix(uZen,uHor,t);
   float s=max(dot(d,uSun),0.0);
   c+=uSunC*(pow(s,90.0)*0.5+pow(s,10.0)*0.14);
-  c=mix(c,uSunC*1.15+vec3(0.1),smoothstep(0.9991,0.9995,s)*step(0.0,d.y+0.02));
+  if(uBeta>0.5){c+=uSunC*(pow(s,600.0)*0.9+pow(s,2200.0)*1.2)*step(0.0,d.y+0.03);c=mix(c,vec3(1.0,0.98,0.9)*1.3+uSunC*0.25,smoothstep(0.99905,0.9993,s)*step(0.0,d.y+0.03));}
+  else c=mix(c,uSunC*1.15+vec3(0.1),smoothstep(0.9991,0.9995,s)*step(0.0,d.y+0.02));
   if(uNight>0.02&&d.y>0.0){vec3 q=d*90.0;vec3 cl=floor(q);float h=h3(cl);float st=step(0.9955,h)*smoothstep(0.6,0.0,length(fract(q)-0.5));
     c+=st*uNight*(0.6+0.4*sin(uTime*2.0+h*60.0))*smoothstep(0.0,0.25,d.y);
     vec3 m=normalize(vec3(-uSun.x,max(0.35,-uSun.y+0.5),-uSun.z));float ms=dot(d,m);
     c=mix(c,vec3(0.93,0.95,1.0),smoothstep(0.9985,0.9989,ms)*uNight);c+=vec3(0.5,0.6,0.8)*pow(max(ms,0.0),60.0)*0.25*uNight;}
+  if(uBeta>0.5){for(int i=0;i<5;i++){vec4 P=uPl[i];if(P.w<=0.0)continue;float cp=dot(d,P.xyz);if(cp<cos(P.w*1.6))continue;
+    vec3 T=normalize(cross(P.xyz,vec3(0.0,1.0,0.0))+vec3(0.0001));vec3 B=cross(T,P.xyz);vec2 q=vec2(dot(d,T),dot(d,B))/P.w;float r2=dot(q,q);
+    vec3 A,Bc,R;plCol(i,A,Bc,R);float z=sqrt(max(1.0-r2,0.0));vec3 n=T*q.x+B*q.y-P.xyz*z;
+    float tp=uTime*0.01+float(i)*1.7;vec3 m=vec3(q.x*cos(tp)+z*sin(tp),q.y,z*cos(tp)-q.x*sin(tp));float e=pn3(m*2.3+float(i)*5.0)*0.65+pn3(m*6.0+3.0)*0.35;
+    float lit=max(dot(n,uPlL[i].xyz),0.0);vec3 pc=mix(A,Bc,smoothstep(0.45,0.62,e));
+    if(i==3)pc=mix(pc,Bc,0.4*smoothstep(0.75,0.95,abs(sin(m.y*7.0+e*3.0))));
+    vec3 col=pc*(0.04+1.05*lit)+R*pow(1.0-z,2.5)*(0.15+0.8*lit);
+    if(i==2)col+=vec3(1.0,0.35,0.06)*smoothstep(0.03,0.0,abs(e-0.52))*0.9;
+    if(i==4)col+=vec3(1.0,0.8,0.4)*step(0.93,h3(floor(m*30.0)))*(1.0-lit)*0.8;
+    float lum=dot(col,vec3(0.3,0.5,0.2));float a=smoothstep(1.0,0.86,r2)*mix(clamp(lum*2.2,0.0,0.85),1.0,uNight)*smoothstep(-0.01,0.06,d.y)*smoothstep(0.995,0.97,s);
+    c=mix(c,col,a);c+=R*0.18*exp(-max(sqrt(r2)-1.0,0.0)*7.0)*step(1.0,r2)*smoothstep(-0.01,0.06,d.y)*(0.3+0.7*uNight);}}
   gl_FragColor=vec4(c,1.0);}`;
 
 // Water: gentle moving waves with flat low-poly facets.
@@ -260,7 +281,7 @@ class GL {
     this.pw = this.program(WORLD_VS, WORLD_FS(this.deriv), ['aP', 'aN', 'aC'], [...scene, 'uM', 'uAlpha', 'uTint', 'uGlow', 'uToon', 'uRim', 'uSpec', 'uOutline', 'uOutCol', 'uL', 'uLC', 'uTex', 'uFlat']);
     this.pb = this.program(BALL_VS, BALL_FS, ['aP'], [...scene, 'uM', 'uA', 'uB', 'uSkin', 'uTime', 'uOutline', 'uOutCol', 'uAlpha', 'uR3']);
     this.pp = this.program(PART_VS, PART_FS, ['aP', 'aO', 'aC', 'aS'], ['uVP', 'uRight', 'uUp', 'uEye', 'uFogD', 'uFog']);
-    this.ps = this.program(SKY_VS, SKY_FS, ['aP'], ['uRight', 'uUp', 'uFwd', 'uTan', 'uSun', 'uZen', 'uHor', 'uSunC', 'uNight', 'uTime']);
+    this.ps = this.program(SKY_VS, SKY_FS, ['aP'], ['uRight', 'uUp', 'uFwd', 'uTan', 'uSun', 'uZen', 'uHor', 'uSunC', 'uNight', 'uTime', 'uBeta', 'uPl', 'uPlL']);
     this.pwt = this.program(WATER_VS, WATER_FS(this.deriv), ['aP', 'aN', 'aC'], ['uVP', 'uEye', 'uTime', 'uSun', 'uSunC', 'uSky', 'uFog', 'uFogD', 'uHor', 'uOff']);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
     // a smooth ball, a full-screen triangle for the sky, and a buffer for particles
@@ -366,6 +387,7 @@ class GL {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.tri); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
     gl.uniform3fv(u.uFwd, S.fwd); gl.uniform2f(u.uTan, S.tanX, S.tanY); gl.uniform3fv(u.uZen, S.zenith); gl.uniform3fv(u.uHor, S.horizon);
     gl.uniform3fv(u.uSun, S.sunDisc || S.sun); gl.uniform3fv(u.uSunC, S.sunCol || S.sunC); gl.uniform1f(u.uNight, S.night);
+    gl.uniform1f(u.uBeta, S.pls ? 1 : 0); if (S.pls) { gl.uniform4fv(u.uPl, S.pls.p); gl.uniform4fv(u.uPlL, S.pls.l); }
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
   }
   water(m, off) {
