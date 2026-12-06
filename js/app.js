@@ -256,7 +256,8 @@
     // travel happens from the big map: leave this world and join the same server in the other region (and go to a waypoint there)
     const travel = (id, wp) => {
       if (!G) return false; if (G.chase || G.mg || G.race) { showToast('You can travel when this game is over', 2000); return false; }
-      const r = REGIONS[id]; if (!r || !r.built) return false; const srv = G.server; leave('Travelling to ' + r.name + '…'); play(srv, id === 'berekor' ? null : id);
+      const r = REGIONS[id]; if (!r || !r.built) return false;
+      if (r.pass && !isOwner() && !(window.Lorinix && Lorinix.hasPass())) { showToast('You need a pass to ' + r.planet + '. Tobin the balloon merchant sells them: look for his balloon at any Floating Isles.', 4000); return false; } const srv = G.server; leave('Travelling to ' + r.name + '…'); play(srv, id === 'berekor' ? null : id);
       if (wp) { let n = 0; const t = setInterval(() => { n++; if (G && G.game && G.body && ((G.region || 'berekor') === id)) { clearInterval(t); setTimeout(() => { if (!G || !G.game) return; const T = G.game.T; G.body.p = [wp.x, Math.max(T.ground(wp.x, wp.z), SEA) + 2.5, wp.z]; G.body.v = [0, 0, 0]; Sound.play('tp'); }, 1500); } else if (n > 80) clearInterval(t); }, 250); }
       return true;
     };
@@ -711,6 +712,7 @@
     game.allPartsChanged();
     game.onTouch = () => { prog.add('touched'); questCheck(); };
     if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
+    if (window.Lorinix && !Lorinix.h) Lorinix.init({ prog, questCheck, toast: showToast, Sound, isOwner, renderBag: () => renderBag(), travel: id => spaceTravel && spaceTravel(id, null) });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
     const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
     const body = game.newBody([spawn[0] + (Math.random() - .5), spawn[1] + 1, spawn[2] + (Math.random() - .5)]);
@@ -1983,6 +1985,7 @@
 
     G.game.updateCamera(b.p, dt);
     if (window.Cumulus) Cumulus.tick(G, dt, now);
+    if (window.Lorinix) Lorinix.tick(G, dt, now);
     let cursor = null;
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));

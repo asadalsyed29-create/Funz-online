@@ -695,6 +695,7 @@ class Game {
     }
     if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40)) G.draw(s.mesh);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
+    if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
       for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); G.fog(); }
@@ -786,7 +787,7 @@ class Game {
       G.draw(this.shadow, M4.model([p.p[0], gy + 0.06, p.p[2]], null, (p.r || 0.45) * 1.2 * (1 - Math.min(0.6, hgt / 12))), Math.max(0.2, 1 - hgt / 14));
     }
     if (!this.under && !inSt) {
-      G.depthWrite(true); G.water(this.water, [Math.round(c.target[0] / 10) * 10, SEA - 0.1, Math.round(c.target[2] / 10) * 10]); G.depthWrite(false);
+      G.depthWrite(true); if (this.region !== 'lorinix') G.water(this.water, [Math.round(c.target[0] / 10) * 10, SEA - 0.1, Math.round(c.target[2] / 10) * 10]); G.depthWrite(false);
       // clouds: soft puffs (see sky.js); 'near' was worked out above
       const top = L3(L3([1, 1, 1], [1, 0.84, 0.72], dusk), [0.28, 0.31, 0.42], Math.max(0, (k - 0.35) / 0.65)), bot = L3(L3([0.6, 0.64, 0.75], [0.55, 0.42, 0.5], dusk), [0.1, 0.11, 0.18], Math.max(0, (k - 0.35) / 0.65));
       if (!this.cloudData) this.cloudData = new Float32Array(6000 * 44);
@@ -965,6 +966,6 @@ class Game {
       if (this.waypoint) mark(this.waypoint.x, this.waypoint.z, '#ffe14a', '');
     }
     this.miniBox = [cx, cy, size / 2];
-    this.place = this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : BIOMES[this.T.info(me.p[0], me.p[2]).b].name + (this.weather ? ' · ' + this.weather : '');
+    this.place = this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (this.region === 'lorinix' && window.Lorinix ? Lorinix.placeAt(me.p) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
   }
 }
