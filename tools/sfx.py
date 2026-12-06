@@ -131,4 +131,20 @@ def tether():  # a magnetic clamp locks on and the cable pulls taut
     mag = np.sin(2 * np.pi * 120 * T(0.6)) * env(int(0.6 * SR), 0.01, 0.5) * 0.15
     save('tether', room(mix(c, mag, at(twang, 0.12)), 0.5, 0.22))
 
-engine(); shipArrive(); shipLand(); shipTakeoff(); ramp(True); ramp(False); seat(); reentry(); warp(); spaceEnter(); tether()
+def beam(up):  # a beam of light lifts you to the mothership (up) or sets you down on a planet (down)
+    s = 2.4; t = T(s); k = t / s if up else 1 - t / s
+    sh = np.zeros(len(t))
+    for i, base in enumerate([523.3, 659.3, 784, 1046.5, 1318.5]):  # a shimmering chord, each note trembling a little
+        f = base * (0.75 + 0.5 * k) * (1 + 0.004 * np.sin(2 * np.pi * (6 + i) * t + i))
+        sh += np.sin(fm(t, f)) * (0.5 + 0.5 * np.sin(2 * np.pi * (11 + 3 * i) * t + i)) * (0.35 - i * 0.04)
+    sparkle = np.zeros(len(t))
+    for _ in range(90):
+        i = int(R.uniform(0.05, 2.1) * SR); n = int(0.06 * SR); f = R.uniform(2500, 6000)
+        sparkle[i:i + n] += np.sin(2 * np.pi * f * np.arange(n) / SR) * np.exp(-np.arange(n) / (n / 5)) * R.uniform(0.05, 0.2)
+    air = sweep_lp(noise(s), 400 if up else 4000, 4000 if up else 400, 1) * 0.35
+    y = (sh + sparkle + air) * env(len(t), 0.35, 0.9, 1.1, 1.6)
+    if not up:  # feet touch the ground
+        y = mix(y, at(lp(noise(0.4), 150) * 4 * env(int(0.4 * SR), 0.003, 0.35, 0, 3), 2.1))
+    save('beamUp' if up else 'beamDown', room(y, 0.8, 0.3))
+
+engine(); shipArrive(); shipLand(); shipTakeoff(); ramp(True); ramp(False); seat(); reentry(); warp(); spaceEnter(); tether(); beam(True); beam(False)
