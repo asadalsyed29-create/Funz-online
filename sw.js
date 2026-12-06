@@ -1,5 +1,5 @@
 // Lets Nautic Online install and open even with a weak connection.
-const VERSION = '7.7.8';
+const VERSION = '7.7.9';
 const CACHE = 'funz-online-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'pb.css', 
   'js/icons.js', 'js/device.js', 'js/gl.js', 'js/lib/three.min.js', 'js/lib/three-post.js', 'js/textures.js', 'js/gl3.js', 'js/isles.js', 'js/terrain.js', 'js/worlds.js', 'js/lands.js', 'js/structures.js', 'js/buildings.js', 'js/sky.js', 'js/realms.js', 'js/parts.js', 'js/custom.js', 'js/models.js', 'js/ships.js', 'js/space.js', 'js/fx.js', 'js/sound.js', 'js/chase.js', 'js/games.js', 'js/games2.js', 'js/regions.js', 'js/game.js', 'js/net.js', 'js/modkit.js', 'js/servers.js', 'js/bigmap.js', 'js/updates.js', 'js/cumulus.js', 'js/app.js',
@@ -19,6 +19,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url), own = url.origin === location.origin;
   if (!own && !url.href.includes('unpkg.com/peerjs')) return;
+  if (own && url.pathname.includes('/voice/')) return; // voice clips stream straight from the network (audio needs range requests)
   if (own && url.pathname.endsWith('version.json')) return; // the update check always goes straight to the network
   const ask = own ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request);
   e.respondWith(ask.then(res => {
