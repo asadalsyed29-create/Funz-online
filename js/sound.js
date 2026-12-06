@@ -38,10 +38,14 @@ const MOODS_PB = {
   sky:     { bpm: 64, root: 67, scale: LYD, prog: [0, 1, 4, 3], lead: 'glass', pad: 'strings', bass: 0.5, brush: 0, dens: 0.3, arp: 1 },
   volcano: { bpm: 70, root: 52, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 0], lead: 'felt', pad: 'strings', bass: 1, brush: 0.2, dens: 0.3, pulse: 1 },
   night:   { bpm: 54, root: 60, scale: MAJ, prog: [0, 5, 3, 4], lead: 'felt', pad: 'warm', bass: 0.5, brush: 0, dens: 0.2 },
+  orbit:   { bpm: 52, root: 62, scale: LYD, prog: [0, 5, 3, 4], lead: 'glass', pad: 'strings', bass: 0.5, brush: 0, dens: 0.2 },
+  rift:    { bpm: 46, root: 48, scale: [0, 1, 3, 6, 7, 8, 10], prog: [0, 1, 5, 0], lead: 'felt', pad: 'warm', bass: 0.8, brush: 0, dens: 0.18 },
 };
 // The beta music: real instruments (piano, strings, guitar, cello, harp, horn), recorded loops in audio/music/, one per kind of place
 const PB_TRACK = { meadow: 'day', plaza: 'day', beach: 'day', mountain: 'day', desert: 'day', forest: 'forest', swamp: 'forest', snow: 'cold', ocean: 'cold',
-  night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky' };
+  night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky', orbit: 'orbit', rift: 'rift' };
+// ship and space sounds, recorded files in audio/sfx/ (made by tools/sfx.py)
+const SFX_FILES = ['shipArrive', 'shipLand', 'shipTakeoff', 'rampOpen', 'rampClose', 'seat', 'reentry', 'warp', 'spaceEnter', 'tether', 'engine'];
 const Sound = {
   ctx: null, on: true, music: 0.6, sfx: 0.8, mood: 'meadow', want: 'meadow', bar: 0, step: 0, next: 0, timer: null,
   start() {
@@ -60,6 +64,7 @@ const Sound = {
     this.send = c.createGain(); this.send.gain.value = 1; this.send.connect(this.rev);
     this.bus = c.createGain(); this.bus.connect(this.dry); this.bus.connect(this.send);
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    if (window.NAUTIC_GC) this.sfxLoad();
     this.next = c.currentTime + 0.2; this.timer = setInterval(() => this.tick(), 100);
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
   },
@@ -181,8 +186,31 @@ const Sound = {
   kick(t, vol, dest) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.15); o.connect(g); g.connect(dest || this.bus); this.env(g, t, 0.003, vol, 0.01, 0.1); o.start(t); o.stop(t + 0.6); },
   drip(t) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1500 + Math.random() * 800, t); o.frequency.exponentialRampToValueAtTime(600, t + 0.08); o.connect(g); g.connect(this.bus); this.env(g, t, 0.002, 0.06, 0.01, 0.06); o.start(t); o.stop(t + 0.4); },
   // ---------- sound effects ----------
+  // load the ship/space sound files once, the first time sound starts
+  sfxLoad() {
+    const c = this.ctx; if (!c || this.sfxBuf) return; this.sfxBuf = {};
+    for (const n of SFX_FILES) fetch('audio/sfx/' + n + '.mp3?v=1').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(b => { this.sfxBuf[n] = b; }).catch(() => {});
+  },
+  // the ship's engine hum: call every frame with 0 (parked, silent) up to 1.5 (full boost)
+  engine(level) {
+    const c = this.ctx; if (!c || c.state !== 'running') return; this.sfxLoad(); const b = this.sfxBuf.engine; if (!b) return;
+    const lv = Math.max(0, Math.min(1.5, +level || 0)), t = c.currentTime;
+    if (!this.eng) {
+      if (lv <= 0) return;
+      const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); src.buffer = b; src.loop = true; f.type = 'lowpass'; g.gain.value = 0;
+      src.connect(f); f.connect(g); g.connect(this.fx); src.start(t); this.eng = { src, g, f };
+    }
+    const E = this.eng;
+    E.g.gain.setTargetAtTime(lv > 0 ? 0.25 + lv * 0.45 : 0, t, lv > 0 ? 0.15 : 0.4);
+    E.src.playbackRate.setTargetAtTime(0.7 + lv * 0.45, t, 0.25); E.f.frequency.setTargetAtTime(700 + lv * 3500, t, 0.25);
+    // stop it once it's been quiet (parked) for a bit, or nobody has called for a while (left the ship)
+    const stop = () => { if (this.eng !== E) return; this.eng = null; E.g.gain.setTargetAtTime(0, c.currentTime, 0.3); setTimeout(() => { try { E.src.stop(); } catch (e) {} }, 1500); };
+    clearTimeout(E.gone); E.gone = setTimeout(stop, 500);
+    if (lv > 0) { clearTimeout(E.off); E.off = 0; } else if (!E.off) E.off = setTimeout(stop, 2000);
+  },
   play(name) {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime + 0.01, D = this.fx;
+    if (SFX_FILES.includes(name)) { this.sfxLoad(); const b = this.sfxBuf[name]; if (b) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 0.9; s.connect(g); g.connect(D); s.start(t); } return; }
     const tone = (type, f0, f1, dur, vol, at = 0) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur); o.connect(g); g.connect(D); this.env(g, t + at, 0.005, vol, 0.01, dur * 0.5); o.start(t + at); o.stop(t + at + dur * 3 + 0.2); };
     switch (name) {
       case 'jump': tone('sine', 300, 620, 0.12, 0.18); break;
