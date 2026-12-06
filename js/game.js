@@ -23,7 +23,7 @@ function rayTri(o, d, a, b, c) {
 
 class Game {
   constructor(canvas, overlay, seed, B, region) {
-    this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_BETA && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = canvas; this.ov = overlay; this.o = overlay.getContext('2d');
+    this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = canvas; this.ov = overlay; this.o = overlay.getContext('2d');
     this.region = region || null; REGION_NOW = this.region;
     this.T = new Terrain(region ? REGIONS[region].seed : seed, region ? REGIONS[region].theme : null); this.St = new Structures(this.T); this.B = B;
     this.chunks = new Map(); this.models = new Map(); this.itemModels = {}; this.creatureModels = {};
@@ -593,9 +593,9 @@ class Game {
     const sa = o.sunAngle; let sun = [Math.cos(sa) * 0.5, Math.max(0.2, Math.sin(sa)), 0.55], sl = Math.hypot(...sun);
     let sd = [Math.cos(sa) * 0.6, Math.sin(sa), 0.55], sdl = Math.hypot(...sd);
     if (RL && RL.sunAt) { sun = [RL.sunAt[0] - c.target[0], RL.sunAt[1] - c.target[1], RL.sunAt[2] - c.target[2]]; sl = Math.hypot(...sun) || 1; sd = sun; sdl = sl; } // in space the light comes from the real sun
-    // beta: the other planets hang in the sky where they really are round the sun, turning with the day, and the sun is bigger
+    // the other planets hang in the sky where they really are round the sun, turning with the day, and the sun is bigger
     let pls = null;
-    if (window.NAUTIC_BETA && !RL && typeof SPACE_PLANETS !== 'undefined') {
+    if (window.NAUTIC_NEW && !RL && typeof SPACE_PLANETS !== 'undefined') {
       const k = Math.max(0, SPACE_PLANETS.findIndex(q => q.name === ((this.region && REGIONS[this.region] && REGIONS[this.region].planet) || 'Nautara')));
       const me0 = spacePlanetAt(k), nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
       const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

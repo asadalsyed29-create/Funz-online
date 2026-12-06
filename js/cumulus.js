@@ -1,6 +1,6 @@
 // Cumulus from the Storm Band Rework: a black fair-weather cloud in two halves who floats near where you start,
 // talks (out loud, with the phone's own voice) and gives you a quest: find the puffs the wind blew onto the mountain tops.
-// Beta only (window.NAUTIC_BETA) for now.
+// For everyone since v7.7.8 (window.NAUTIC_NEW).
 const CU_PROF = [[-4.5,0.87,0.75],[-4.43,1.1,0.12],[-4.36,1.21,0.02],[-4.29,1.29,0.0],[-4.22,1.35,0.0],[-4.14,1.54,0.0],[-4.07,1.65,0.0],[-4.0,1.72,0.0],[-3.93,1.77,0.0],[-3.86,1.8,0.0],[-3.79,1.84,0.0],[-3.72,1.86,0.0],[-3.65,1.9,0.0],[-3.58,2.0,0.0],[-3.5,2.08,0.0],[-3.43,2.12,0.0],[-3.36,2.15,0.0],[-3.29,2.17,0.0],[-3.22,2.18,0.0],[-3.15,2.24,0.0],[-3.08,2.34,0.0],[-3.01,2.41,0.0],[-2.93,2.47,0.0],[-2.86,2.5,0.0],[-2.79,2.54,0.0],[-2.72,2.56,0.0],[-2.65,2.57,0.0],[-2.58,2.58,0.0],[-2.51,2.58,0.0],[-2.44,2.57,0.0],[-2.37,2.56,0.0],[-2.29,2.54,0.0],[-2.22,2.55,0.0],[-2.15,2.57,0.0],[-2.08,2.58,0.0],[-2.01,2.62,0.0],[-1.94,2.67,0.0],[-1.87,2.86,0.0],[-1.8,2.95,0.0],[-1.73,3.02,0.0],[-1.65,3.08,0.0],[-1.58,3.12,0.0],[-1.51,3.14,0.0],[-1.44,3.17,0.0],[-1.37,3.18,0.0],[-1.3,3.25,0.0],[-1.23,3.32,0.0],[-1.16,3.37,0.0],[-1.08,3.4,0.0],[-1.01,3.43,0.0],[-0.94,3.45,0.0],[-0.87,3.45,0.0],[-0.8,3.45,0.0],[-0.73,3.44,0.0],[-0.66,3.42,0.0],[-0.59,3.45,0.0],[-0.52,3.49,0.0],[-0.44,3.51,0.0],[-0.37,3.53,0.0],[-0.3,3.55,0.0],[-0.23,3.59,0.0],[-0.16,3.62,0.0],[-0.09,3.64,0.0],[-0.02,3.65,0.0],[0.05,3.64,0.0],[0.12,3.63,0.0],[0.2,3.59,0.0],[0.27,3.6,0.0],[0.34,3.63,0.0],[0.41,3.65,0.0],[0.48,3.68,0.0],[0.55,3.68,0.0],[0.62,3.68,0.0],[0.69,3.66,0.0],[0.76,3.65,0.0],[0.84,3.63,0.0],[0.91,3.59,0.0],[0.98,3.55,0.0],[1.05,3.49,0.0],[1.12,3.4,0.0],[1.19,3.32,0.0],[1.26,3.3,0.0],[1.33,3.27,0.0],[1.41,3.24,0.0],[1.48,3.19,0.0],[1.55,3.13,0.0],[1.62,3.04,0.0],[1.69,2.96,0.0],[1.76,2.93,0.0],[1.83,2.88,0.0],[1.9,2.82,0.0],[1.97,2.74,0.0],[2.05,2.61,0.0],[2.12,2.54,0.0],[2.19,2.44,0.0],[2.26,2.29,0.0],[2.33,2.22,0.0],[2.4,2.22,0.0],[2.47,2.22,0.0],[2.54,2.25,0.0],[2.61,2.28,0.0],[2.69,2.3,0.0],[2.76,2.31,0.0],[2.83,2.31,0.0],[2.9,2.31,0.0],[2.97,2.3,0.0],[3.04,2.28,0.0],[3.11,2.25,0.0],[3.18,2.22,0.0],[3.25,2.17,0.0],[3.33,2.11,0.0],[3.4,2.04,0.0],[3.47,1.93,0.0],[3.54,1.9,0.0],[3.61,1.87,0.0],[3.68,1.84,0.0],[3.75,1.79,0.0],[3.82,1.73,0.0],[3.9,1.65,0.0],[3.97,1.51,0.0],[4.04,1.33,0.0],[4.11,1.29,0.0],[4.18,1.25,0.0],[4.25,1.17,0.0],[4.32,1.06,0.04],[4.39,0.75,0.12],[4.46,0.62,0.24]];
 var Cumulus = window.Cumulus = {
   on: false, p: null, yaw: 0, a: 0, aV: 0, aT: 0, sep: 0, sepV: 0, sepT: 0, bob: 0, talking: false, lines: null, li: 0, near: false, puffs: [], regionKey: null,
@@ -18,7 +18,7 @@ var Cumulus = window.Cumulus = {
   st() { try { return JSON.parse(localStorage.getItem('nautic.cu') || '{}'); } catch (e) { return {}; } },
   save(s) { try { localStorage.setItem('nautic.cu', JSON.stringify(s)); } catch (e) {} },
   init(h) {
-    this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
+    this.h = h; this.on = !!window.NAUTIC_NEW; if (!this.on) return;
     if (typeof QUESTS !== 'undefined' && !QUESTS.find(q => q.id === 'cumulus')) QUESTS.push({ id: 'cumulus', name: "Cumulus's lost puffs", desc: 'Find 5 cloud puffs on the mountain tops for Cumulus', stat: 'cuPuffs', goal: 5, coins: 150 });
     const css = document.createElement('style'); css.textContent = `
 #cuTalk{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:22%;z-index:40;background:#fff;color:#111;border:1.5px solid #111;padding:9px 20px;font:600 15px Georgia,"Times New Roman",serif;letter-spacing:.3px;border-radius:3px}
@@ -28,7 +28,7 @@ var Cumulus = window.Cumulus = {
 #cuBox button{background:#111;color:#fff;border:0;padding:6px 14px;font:600 14px Georgia,serif;border-radius:2px}
 #cuBox button.alt{background:#fff;color:#111;border:1px solid #111}`;
     document.head.append(css);
-    const t = document.createElement('button'); t.id = 'cuTalk'; t.textContent = 'Talk to Cumulus'; t.className = 'hidden'; t.style.display = 'none'; t.onclick = () => this.talk(); document.body.append(t);
+    const t = document.createElement('button'); t.id = 'cuTalk'; t.textContent = 'Talk to Cumulus'; t.style.display = 'none'; t.onclick = () => this.talk(); document.body.append(t);
     const b = document.createElement('div'); b.id = 'cuBox'; b.style.display = 'none'; b.innerHTML = '<b>Cumulus</b><div class="tx"></div><div class="row"></div>'; document.body.append(b);
     this.tBtn = t; this.box = b;
   },
