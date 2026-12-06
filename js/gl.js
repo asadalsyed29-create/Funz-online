@@ -353,6 +353,7 @@ class GL {
   // texture detail for the next things drawn (0 none, 1 ground, 2 stone/wood, 3 blocks)
   // flat faces (clean low-poly look) for the next things drawn
   flat(on) { this.use(this.pw); const v = on ? 1 : 0; if (this.flatState === v) return; this.flatState = v; this.gl.uniform1f(this.pw.u.uFlat, v); }
+  objTex() {}
   tex(t) { this.use(this.pw); if (this.texState === t) return; this.texState = t; this.gl.uniform1f(this.pw.u.uTex, t); }
   fog(d) { this.use(this.pw); this.gl.uniform1f(this.pw.u.uFogD, d === undefined ? this.S.fogD : d); }
   draw(m, model, alpha = 1, tint, glow = 0) {

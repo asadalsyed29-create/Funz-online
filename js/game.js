@@ -208,7 +208,13 @@ class Game {
       const gentle = !b.gn || b.gn[1] > 0.9, k = Math.exp(-(gentle ? 6 : 3.2) * dt); v[0] *= k; v[2] *= k;
       if (gentle && Math.hypot(v[0], v[2]) < 0.7) { v[0] = 0; v[2] = 0; } // stay put instead of slowly sliding
     }
-    v[1] -= (this.realm ? this.realm.grav : 24) * (md.gravity >= 0 && md.gravity != null ? md.gravity : 1) * dt;
+    if (opts.eva) { // floating in space: thrusters push you any way you like, and you slowly drift to a stop
+      const k = Math.exp(-0.9 * dt); v[0] = v[0] * k + input.x * 9 * dt; v[2] = v[2] * k + input.z * 9 * dt; v[1] = v[1] * k + ((input.up || input.jump ? 1 : 0) - (input.down ? 1 : 0)) * 9 * dt;
+      const sp = Math.hypot(v[0], v[1], v[2]); if (sp > 9) { v[0] *= 9 / sp; v[1] *= 9 / sp; v[2] *= 9 / sp; }
+      for (let s = 0; s < 3; s++) { const h = dt / 3; b.p[0] += v[0] * h; b.p[1] += v[1] * h; b.p[2] += v[2] * h; this.collide(b); }
+      b.grounded = false; this.roll(b, dt); b.tpCool -= dt; return;
+    }
+    v[1] -= (opts.inShip ? 24 : this.realm ? this.realm.grav : 24) * (md.gravity >= 0 && md.gravity != null ? md.gravity : 1) * dt;
     // gadgets that slow your fall: balloon floats, glider glides forward
     if (!b.grounded && input.up && !opts.fly) {
       if (gd.has('balloon') && v[1] < -2.2) v[1] += (-2.2 - v[1]) * Math.min(1, dt * 8);
@@ -231,8 +237,8 @@ class Game {
     if (b.carry) { b.p[0] += b.carry[0]; b.p[1] += b.carry[1]; b.p[2] += b.carry[2]; }
     if (b.grounded) this.machines(b, opts);
     b.tpCool -= dt; b.padCool -= dt;
-    if (Math.abs(b.p[0]) > LIMIT) { b.p[0] = Math.sign(b.p[0]) * LIMIT; v[0] = 0; }
-    if (Math.abs(b.p[2]) > LIMIT) { b.p[2] = Math.sign(b.p[2]) * LIMIT; v[2] = 0; }
+    if (!this.realm && Math.abs(b.p[0]) > LIMIT) { b.p[0] = Math.sign(b.p[0]) * LIMIT; v[0] = 0; }
+    if (!this.realm && Math.abs(b.p[2]) > LIMIT) { b.p[2] = Math.sign(b.p[2]) * LIMIT; v[2] = 0; }
     this.roll(b, dt);
   }
   push(b, q, info) {
@@ -256,6 +262,7 @@ class Game {
       const g = this.T.ground(p[0], p[2]); if (p[1] < g + r * 0.2 && p[1] > g - 3 && !insideStation(p) && !this.realm) { p[1] = Math.max(p[1], g + r); if (b.v[1] < 0) b.v[1] = 0; b.grounded = true; }
     }
     this.St.grid.near(p[0], p[2], r + 0.5, tris);
+    if (this.shipHook) this.shipHook.tris(p, r, tris);
     for (const t of tris) { if (t.ylo !== undefined && (p[1] + r < t.ylo || p[1] - r > t.yhi)) continue; this.push(b, closestOnTri(p, t[0], t[1], t[2])); }
     // decorations (tree trunks, rocks)
     if (!this.cave) {
@@ -460,6 +467,7 @@ class Game {
       const tris = [], G = this.realm ? this.realm.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
       for (const tr of tris) { const tt = rayTri(c.target, dir, tr[0], tr[1], tr[2]); if (tt > 0 && tt < d + 0.3) d = Math.max(0.6, tt - 0.45); }
     }
+    if (this.shipHook && this.shipHook.cam) d = this.shipHook.cam(c.target, dir, d);
     if (insideStation(c.target)) { const R = STATION.R - 2, cc = [STATION.x, STATION.ground, STATION.z]; while (d > 1 && Math.hypot(c.target[0] + dir[0] * d - cc[0], c.target[1] + dir[1] * d - cc[1], c.target[2] + dir[2] * d - cc[2]) > R) d -= 0.5; }
     c.eye = [c.target[0] + dir[0] * d, c.target[1] + dir[1] * d, c.target[2] + dir[2] * d];
     if (this.shake > 0.01) { const s = this.shake, tt = performance.now() / 1000; c.eye = c.eye.map((v, i) => v + (Math.sin(tt * (31 + i * 7)) * 0.6 + (Math.random() - 0.5) * 0.8) * s * 0.55); }
@@ -586,6 +594,7 @@ class Game {
     if (this.flash > 0) { const f = this.flash; amb = amb.map(v => v + f * 0.7); zen = L3(zen, [0.85, 0.88, 1], f * 0.5); hor = L3(hor, [0.8, 0.82, 0.95], f * 0.4); fog = hor; this.flash = Math.max(0, f - (o.dt || 0.016) * 6); }
     if (!this.under && c.eye[1] < SEA - 0.2) { fog = [0.08, 0.3, 0.42]; fogD = 1 / 38; amb = [0.25, 0.42, 0.5]; sunC = sunC.map(v => v * 0.5); } // under the water
     if (RL) { zen = RL.zen; hor = RL.hor; fog = RL.fog; fogD = RL.fogD; amb = RL.amb; gnd = RL.amb.map(v => v * 0.5); sunC = RL.sunC; night = RL.stars ? 1 : 0; }
+    if (window.NAUTIC_GC && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
     const proj = M4.persp(this.fov, this.w / this.h, 0.25, 8000), view = M4.lookAt(c.eye, c.target, [0, 1, 0]);
@@ -605,7 +614,7 @@ class Game {
       const toSky = v => { const a = dot(v, e1), b = dot(v, ey), cc = dot(v, e3); return nz([a * f1[0] + b * f2[0] + cc * f3[0], a * f1[1] + b * f2[1] + cc * f3[1], a * f1[2] + b * f2[2] + cc * f3[2]]); };
       pls = { p: new Float32Array(20), l: new Float32Array(20) };
       SPACE_PLANETS.forEach((P, j) => {
-        if (j === k) return;
+        if (j === k || j > 4) return;
         const at = spacePlanetAt(j), v = at.map((x, i) => x - me0[i]), dist = Math.hypot(...v);
         pls.p.set([...toSky(v), Math.max(0.03, Math.min(0.06, P.r / dist * 0.3))], j * 4);
         pls.l.set([...toSky(at.map(x => -x)), j], j * 4);
@@ -626,6 +635,7 @@ class Game {
     for (const [kk, part] of this.B.parts) if (part.id === 60 && this.active(kk)) { const [x, y, z] = unkey(kk); addL([x + 0.5, y + 0.6, z + 0.5], 9, [1, 0.85, 0.5]); }
     for (const p of players) if (p.glow) addL([p.p[0], p.p[1] + 0.4, p.p[2]], 10, [0.5, 0.85, 1]);
     if (this.cave) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
+    if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
     L.slice(0, this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
@@ -674,7 +684,7 @@ class Game {
     if (RL) {
       for (const m of RL.meshes) { G.flat(m.kind !== 'world'); if (m.kind === 'deco') G.mat(1, 0.2, 0.1); else if (m.kind === 'glow') G.mat(1, 0.5, 0.8); else G.mat(0, 0.1, 0.1); G.tex(m.kind === 'world' ? 2 : 0); G.draw(m.mesh, null, 1, null, m.kind === 'glow' ? 0.6 : 0); }
       if (RL.planet) { G.mat(0, 0.3, 0.2); G.tex(0); G.fog(0); G.draw(RL.planet, null, 1, null, 0.15); G.fog(); }
-      if (RL.big) { G.flat(0); G.mat(0, 0.25, 0.25); G.tex(0); G.fog(0); for (const m of RL.big) G.draw(m); G.fog(); }
+      if (RL.drawFar) { RL.drawFar(G, c, t); G.mat(0, 0, 0.06); }
       if (RL.spin) { G.flat(1); G.mat(1, 0.4, 0.5); G.tex(0); for (const s of RL.spin) G.draw(s.mesh, M4.model(s.p, s.rot(t), 1), 1, null, s.glow * 0.3); }
       if (RL.stMesh) { G.flat(1); G.mat(0, 0.15, 0.3); G.tex(4); G.draw(RL.stMesh); G.mat(1, 0.2, 0.1); G.tex(0); G.draw(RL.stDeco); }
       G.mat(0, 0, 0.06); G.tex(2); G.flat(1);
@@ -755,6 +765,7 @@ class Game {
       p._lp = [p.p[0], p.p[1], p.p[2]];
       const hd = p._hd || 0, HR = M4.rotY(-hd);
       if (p.ship) { // flying the owner ship
+        if (p === me && this.shipHook && this.shipHook.mine()) continue;
         const pit = Math.max(-0.5, Math.min(0.5, (p === me ? -o.shipPitch : Math.atan2(dy, Math.max(mv, 0.05)) * 0.5) || 0));
         if (!(p === me && this.fpv)) this.drawShip(M4.model(p.p, M4.mul3(HR, M4.rotZ(pit)), 1), 0, p.ship);
         continue;
@@ -773,6 +784,7 @@ class Game {
         if (og.includes('aura')) { const am = this.rigFor('aura', auraModel); G.mat(0, 0, 0); G.draw(am, M4.model([bp[0], bp[1] - 0.1, bp[2]], M4.rotY(t * 1.3), r / 0.45), 1, null, 1); G.draw(am, M4.model([bp[0], bp[1] + 0.1, bp[2]], M4.mul3(M4.rotY(-t * 0.9), M4.rotX(0.6)), r / 0.45 * 0.8), 1, null, 1); if (Math.random() < 0.3) this.fx.emit([bp[0] + (Math.random() - 0.5) * 1.6, bp[1] - 0.3, bp[2] + (Math.random() - 0.5) * 1.6], { v: [0, 0.8, 0], life: 1.2, size: 0.09, col: Math.random() < 0.5 ? [0.66, 0.85, 1] : [0.8, 0.71, 1], shape: 22, drag: 0.5 }); }
       }
     }
+    if (this.shipHook) this.shipHook.draw(G, t, c);
     // the ship while it flies in or away (only on this screen)
     if (o.shipFx) this.drawShip(M4.model(o.shipFx.p, M4.mul3(M4.rotY(-o.shipFx.hd), M4.rotZ(o.shipFx.pitch || 0)), 1), o.shipFx.open || 0, o.shipFx.id);
     // lightning bolts (they glow)
@@ -781,6 +793,7 @@ class Game {
     G.blend(true); G.depthWrite(false);
     G.mat(0, 0, 0);
     if (!this.under) for (const s of this.landmarks) if (s.clear && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.mat(0, 0.6, 0.3); G.draw(s.clear); G.mat(0, 0, 0); }
+    if (this.plumes && this.plumes.length) { const pm = this.rigFor('plume', shipPlumeMesh); G.mat(0, 0, 0); G.tex(0); G.flat(0); for (const [M, a] of this.plumes) G.draw(pm, M, a, null, 1); G.flat(1); this.plumes.length = 0; }
     if (!G.isThree || !G.R.shadowMap.enabled) for (const p of players) { // round blob shadows (the Three.js engine has real ones)
       const gy = this.cave ? this.cave.floor(p.p[0], p.p[2]) : Math.max(this.T.ground(p.p[0], p.p[2]), SEA - 0.1), hgt = p.p[1] - gy;
       if (hgt < 0 || hgt > 24 || insideStation(p.p)) continue;
@@ -823,7 +836,7 @@ class Game {
   drawOverlay(players, me, o) {
     const g = this.o; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.w, this.h); g.textAlign = 'center';
     const labels = [];
-    for (const p of players) { if (p.hideLabel) continue; const s = this.project(p.p[0], p.p[1] + (p.r || 0.45) + 0.6 + (p.hat && p.hat !== 'none' ? 0.4 : 0), p.p[2]); if (s && s[2] < 70) labels.push([s, p]); }
+    for (const p of players) { if (p.hideLabel || (p === me && this.shipHook && this.shipHook.mine())) continue; const s = this.project(p.p[0], p.p[1] + (p.r || 0.45) + 0.6 + (p.hat && p.hat !== 'none' ? 0.4 : 0), p.p[2]); if (s && s[2] < 70) labels.push([s, p]); }
     labels.sort((a, b) => b[0][2] - a[0][2]);
     for (const [s, p] of labels) this.label(g, s[0], s[1], p, o.now, s[2]);
     const sign = (x, y, z, text, col, maxD = 50) => { const s = this.project(x, y, z); if (!s || s[2] > maxD) return; g.font = '700 13px system-ui'; const w = g.measureText(text).width + 18; g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); g.fillStyle = 'rgba(10,16,34,.72)'; this.rr(g, s[0] - w / 2, s[1] - 12, w, 22, 8); g.fill(); g.fillStyle = col; g.fillText(text, s[0], s[1] + 4); g.globalAlpha = 1; };
@@ -844,6 +857,7 @@ class Game {
     if (o.wireFrom) { const [x, y, z] = o.wireFrom; const s = this.project(x + 0.5, y + 1.2, z + 0.5); if (s) { g.font = '700 12px system-ui'; g.fillStyle = '#ff8a5a'; g.fillText('wire from here', s[0], s[1]); } }
     if (this.mods) this.mods.overlay(g, (x, y, z) => this.project(x, y, z));
     if (this.waypoint && !this.cave && !this.realm) { const wp = this.waypoint, d = Math.hypot(wp.x - me.p[0], wp.z - me.p[2]); if (d < 25) this.waypoint = null; else if (d < 600) sign(wp.x, this.T.ground(wp.x, wp.z) + 4, wp.z, 'Waypoint ' + (d < 1000 ? Math.round(d / 5) * 5 + 'm' : (d / 1000).toFixed(1) + 'km'), '#ffe14a', 99999); }
+    if (this.shipHook && this.shipHook.overlay) this.shipHook.overlay(g, (x, y, z) => this.project(x, y, z));
     if (this.editor) return;
     this.drawCompass(g, me);
     this.drawMinimap(g, players, me);
@@ -892,10 +906,49 @@ class Game {
     out.push({ x: ARENA.x, z: ARENA.z, key: 'arena', kind: 'arena', name: 'Game arena', col: '#ff5ad8', always: true });
     return out;
   }
+  // a ship from the hangar (js/ships.js). st: legs (0 up, 1 down), ramp (angle, + is up), ext (ramp extension), thr (throttle 0..1),
+  // inside (you are in it: draw its rooms, not its hull), open (draw its rooms too, seen through the door), ver (furniture version)
+  drawShipV2(SM, id, st = {}) {
+    const G = this.gfx, X = this.rigFor('shipx:' + id, g => shipExterior(g, id)), D = X.D, t = performance.now() / 1000;
+    G.flat(0); G.objTex(1);
+    const sp = D.L > 300 ? 0.14 : 0.6;
+    if (!st.inside) { G.mat(0, 0.22, sp); G.tex(22); G.draw(X.body, SM); }
+    G.mat(0, 0.2, sp * 0.8); G.tex(22); G.draw(X.parts, SM);
+    if ((st.legs ?? 0) > 0.01) G.draw(X.legs, M4.mul(SM, M4.model([0, (1 - st.legs) * (D.legH + 0.5), 0])));
+    const RM = M4.mul(SM, M4.model([D.door.x, D.f, D.door.hz - 0.15], M4.rotX(st.ramp ?? Math.PI / 2)));
+    G.draw(X.ramp, RM); if (st.ext > 0.05) { const em = this.rigFor('shipre:' + id + ':' + Math.round(st.ext), g => shipRampExt(g, D, D.S, Math.round(st.ext))); G.draw(em, M4.mul(RM, M4.model([0, 0, -D.ramp + 0.2]))); }
+    G.tex(0); G.mat(0, 0.1, 1.2);
+    if (!st.inside) G.draw(X.glass, SM);
+    G.mat(0, 0, 0); G.draw(X.glow, SM, 1, null, 0.2 + (st.thr || 0) * 0.5);
+    if ((t * 0.8) % 1 < 0.55) G.draw(X.lights, SM, 1, null, 1);
+    if (st.inside || st.open) {
+      const I = this.rigFor('shipi:' + id + ':' + (st.ver || 0), g => shipInterior(g, id));
+      G.mat(0, 0.05, 0.35); G.tex(23); G.draw(I.floor, SM); G.tex(22); G.mat(0, 0.05, 0.25); G.draw(I.walls, SM);
+      G.tex(0); G.mat(1, 0.15, 0.3); G.draw(I.deco, SM); G.mat(0, 0, 0); G.draw(I.glow, SM, 1, null, 1);
+    }
+    if (st.thr > 0.02 && !st.inside) { (this.plumes || (this.plumes = [])); const f = 0.85 + 0.15 * Math.sin(t * 40 + id.length);
+      for (const [x, y, z, r] of D.eng) this.plumes.push([M4.mul(SM, M4.model([x - r * 1.05, y, z], null, [r * (2 + st.thr * 7) * f, r * 0.95, r * 0.95])), 0.35 + st.thr * 0.5]); }
+    G.objTex(0); G.flat(1); G.tex(0); G.mat(1, 0.35, 0.45);
+  }
+  // a picture of a ship for the hangar: drawn on its own, turned by yaw, into a canvas (null on the old engine)
+  shipSnap(id, cv, yaw = 0.75, pitch = 0.3, zoom = 1) {
+    const G = this.gfx; if (!G.isThree || !G.S || !SHIPS[id]) return false;
+    const w = cv.width, h = cv.height, D = shipDesign(id), r = Math.max(D.L * 0.55, (D.top - D.bottom) * 0.9, 5) / zoom, dist = r / Math.tan(0.36) * 1.08;
+    if (!this.snapRT || this.snapRT.width !== w || this.snapRT.height !== h) { if (this.snapRT) this.snapRT.dispose(); this.snapRT = new THREE.WebGLRenderTarget(w, h); this.snapBuf = new Uint8Array(w * h * 4); }
+    const tg = [0, (D.top + D.bottom - D.rest) * 0.3, 0], eye = [tg[0] + Math.cos(yaw) * Math.cos(pitch) * dist, tg[1] + Math.sin(pitch) * dist, tg[2] + Math.sin(yaw) * Math.cos(pitch) * dist];
+    const proj = M4.persp(0.72, w / h, Math.max(0.3, dist - r * 3), dist + r * 3), view = M4.lookAt(eye, tg, [0, 1, 0]), lp = new Float32Array(32), lc = new Float32Array(24);
+    const S = { ...G.S, proj, view, vp: M4.mul(proj, view), eye, focus: tg, sun: [0.42, 0.78, 0.46], sunC: [1.25, 1.2, 1.1], sky: [0.5, 0.55, 0.66], ground: [0.22, 0.22, 0.26], fog: [0.07, 0.09, 0.13], fogD: 0, lp, lc, night: 0, shadows: false };
+    G.begin(S); G.clear([0.07, 0.085, 0.12]); G.fog(0); this.drawShipV2(M4.model([0, -D.rest, 0]), id, { legs: 1, ramp: Math.PI / 2, thr: 0 }); this.plumes = [];
+    G.target = this.snapRT; G.end(); G.target = null;
+    G.R.readRenderTargetPixels(this.snapRT, 0, 0, w, h, this.snapBuf);
+    const g = cv.getContext('2d'), img = g.createImageData(w, h), B = this.snapBuf, O = img.data;
+    for (let y = 0; y < h; y++) { const src = (h - 1 - y) * w * 4; O.set(B.subarray(src, src + w * 4), y * w * 4); }
+    for (let i = 3; i < O.length; i += 4) O[i] = 255; g.putImageData(img, 0, 0); return true;
+  }
   // the owner ship; open (0..1) swings the glass canopy up on its hinge
   drawShip(SM, open, id) {
     const G = this.gfx, gl = G.gl; G.mat(1, 0.35, 0.8);
-    if (typeof id === 'string' && SHIPS[id]) { const m = this.rigFor('ship:' + id, g => shipModelOf(g, id)); G.draw(m, SM, 1, null, 0.4); G.outline(m, SM, 0.03 * SHIPS[id].size); return; }
+    if (typeof id === 'string' && SHIPS[id]) { this.drawShipV2(SM, id, { legs: 0, ramp: Math.PI / 2, thr: 0.6 }); return; }
     const sm = this.rigFor('ship', shipModel); G.draw(sm, SM); G.outline(sm, SM, 0.03);
     const CM = M4.mul(SM, M4.model([-0.05, 0.9, 0], M4.rotZ(open * 1.25), 1));
     const fr = this.rigFor('canopyFrame', canopyFrame); G.draw(fr, M4.mul(CM, M4.model([1.3 - 1.3 * 1.35, 0.02, 0], I3, [1.35, 1, 0.7])));
@@ -966,6 +1019,6 @@ class Game {
       if (this.waypoint) mark(this.waypoint.x, this.waypoint.z, '#ffe14a', '');
     }
     this.miniBox = [cx, cy, size / 2];
-    this.place = this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (this.region === 'lorinix' && window.Lorinix ? Lorinix.placeAt(me.p) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
+    this.place = this.shipHook && this.shipHook.aboard && this.shipHook.aboard() ? 'Aboard the ' + this.shipHook.aboard() : this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (this.region === 'lorinix' && window.Lorinix ? Lorinix.placeAt(me.p) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
   }
 }

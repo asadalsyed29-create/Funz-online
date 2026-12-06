@@ -232,7 +232,7 @@
   $('nailBtn').onclick = () => toggleNail();
   $('wardClose').innerHTML = icon('close', 18); $('bagClose').innerHTML = icon('close', 18);
   $('gateInstall').textContent = 'Open UltraNautic Hub'; document.querySelectorAll('#gateIos .gIc').forEach(e => { e.innerHTML = icon('share', 16); });
-  $('shipBtn').onclick = () => { if (window.NAUTIC_GC && !(G && G.ship && G.ship.st === 'fly')) { if (typeof openHangar === 'function') openHangar(); } else toggleShip(); };
+  $('shipBtn').onclick = () => { if (window.NAUTIC_GC && !(G && G.ship)) { if (Flight.flying) Flight.getUp(); else if (typeof openHangar === 'function') openHangar(); } else toggleShip(); };
 
   // ---------- new buttons (only on the beta account for now): map, friends, photo mode, settings ----------
   const Extra = { look: 1, photo: false, closeAll() { ['friendsBox', 'setBox'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); }); } };
@@ -247,9 +247,9 @@
     if (window.NAUTIC_GC) document.body.classList.add('beta');
     const col = document.createElement('div'); col.id = 'sideBtns2';
     col.innerHTML = '<button id="mapBtn" title="Map (G)"></button><button id="friendsBtn" title="Friends"></button><button id="photoBtn" title="Photo mode (P)"></button><button id="setBtn" title="Settings"></button><button id="updBtn" title="Updates"></button>';
-    const sb = document.createElement('div'); sb.id = 'shipBtns'; sb.innerHTML = '<button id="unbuckleBtn" class="hidden" title="Unbuckle (U)"></button><button id="decoBtn" class="hidden" title="Decorate"></button><button id="stBtn" class="hidden" title="Build in space"></button>'; $('hud').appendChild(sb);
+    const sb = document.createElement('div'); sb.id = 'shipBtns'; sb.innerHTML = '<button id="unbuckleBtn" class="hidden" title="Get up (U)"></button><button id="decoBtn" class="hidden" title="Decorate"></button><button id="stBtn" class="hidden" title="Build in space"></button><button id="beamBtn" class="hidden" title="Beam down"></button>'; $('hud').appendChild(sb);
     if (Device.useTouch) { $('quick').append(...col.children); } else $('hud').appendChild(col); // on phones they join the round buttons at the top
-    $('mapBtn').innerHTML = icon('map', 22); $('friendsBtn').innerHTML = icon('friends', 22); $('photoBtn').innerHTML = icon('camera', 22); $('setBtn').innerHTML = icon('gear', 22); $('updBtn').innerHTML = icon('news', 22); $('unbuckleBtn').innerHTML = icon('seat', 20) + '<span>Unbuckle</span>'; $('decoBtn').innerHTML = icon('sofa', 20) + '<span>Decorate</span>'; $('stBtn').innerHTML = icon('build', 20) + '<span>Build station</span>';
+    $('mapBtn').innerHTML = icon('map', 22); $('friendsBtn').innerHTML = icon('friends', 22); $('photoBtn').innerHTML = icon('camera', 22); $('setBtn').innerHTML = icon('gear', 22); $('updBtn').innerHTML = icon('news', 22); $('unbuckleBtn').innerHTML = icon('seat', 20) + '<span>Get up</span>'; $('decoBtn').innerHTML = icon('sofa', 20) + '<span>Decorate</span>'; $('stBtn').innerHTML = icon('build', 20) + '<span>Build station</span>'; $('beamBtn').innerHTML = icon('down', 20) + '<span>Beam down</span>'; $('beamBtn').onclick = () => Flight.beamDown();
     const hint = document.createElement('div'); hint.id = 'photoHint'; hint.className = 'hidden'; hint.textContent = 'Photo mode: drag to look around, tap to bring the buttons back'; document.body.appendChild(hint);
     const panel = (id, title) => { const b = document.createElement('div'); b.id = id; b.className = 'xPanel hidden'; b.innerHTML = '<div class="aHead"><b>' + title + '</b><button class="iconBtn">' + icon('close', 18) + '</button></div><div class="xBody"></div>'; b.querySelector('.iconBtn').onclick = () => b.classList.add('hidden'); $('hud').appendChild(b); return b; };
     const fBox = panel('friendsBox', 'Friends'), sBox = panel('setBox', 'Settings'), uBox = panel('updBox', 'Updates');
@@ -262,6 +262,7 @@
       return true;
     };
     spaceTravel = travel;
+    Flight.init({ G: () => G, showToast, banner, Sound, prog, coinsX, travel, fx: (k, a) => fx(k, a) });
     BigMap.init({ travel, region: () => (G && G.region) || 'berekor', game: () => G && G.game, me: () => { if (!G || !G.body || !G.game) return null; const f = G.game.forward(); return { x: G.body.p[0], z: G.body.p[2], fx: f[0], fz: f[1] }; }, toast: t => showToast(t, 2500),
       // teleport to a place on the map: an exact spot (p = [x, y, z]) or the ground at x, z
       teleportTo: (x, z, y, name) => { if (!G) return false; if (G.chase || G.mg || G.race) { showToast('You can teleport again when this game is over', 2000); return false; } const T = G.game.T; G.body.p = [x, y !== undefined ? y : Math.max(T.ground(x, z), SEA) + 2.5, z]; G.body.v = [0, 0, 0]; G.body.path = null; G.body.tpCool = 1; G.game.cave = null; G.body.caveLock = null; Sound.play('tp'); showToast('Teleported to ' + (name || 'there'), 1500); return true; },
@@ -324,93 +325,99 @@
       try { localStorage.setItem('nautic.updSeen', NAUTIC_UPDATES[0].name); } catch (e) {} updDot();
     };
     $('updBtn').onclick = () => { if (show(uBox)) renderUpd(); };
-    // ---------- the hangar: pick a ship to call, or buy one with coins ----------
-    const hBox = panel('hangarBox', 'Ships'); hBox.classList.add('wide');
-    let hTier = 0;
+    // ---------- the hangar: every ship drawn in 3D, a big turning preview, its rooms and stats; buy it or call it ----------
+    const hBox = panel('hangarBox', 'Hangar'); hBox.classList.add('wide', 'shipMenu');
+    let hTier = 0, hSel = null, hYaw = 0.8, hDrag = null, hRaf = 0;
     const ownsShip = id => isOwner() || !!(prog.own.ship || {})[id];
-    const shipPic = (cv, S) => { // a little drawn picture of the ship from above
-      const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2); g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = '#11141c';
-      const k = w / 9, P = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)); g.closePath(); }, E = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x * k, y * k, rx * k, ry * k, 0, 0, 7); };
-      const sh = S.shape, body = () => { g.fillStyle = S.c1; g.fill(); g.stroke(); }, sec = () => { g.fillStyle = S.c2; g.fill(); g.stroke(); };
-      if (sh === 'dart' || sh === 'needle') { P([[3.6, 0], [1, 2.6], [-0.4, 2.6], [0.6, 0.8], [-3, 0.6], [-3, -0.6], [0.6, -0.8], [-0.4, -2.6], [1, -2.6]]); sec(); E(0.4, 0, 3.4, sh === 'needle' ? 0.5 : 0.8); body(); }
-      else if (sh === 'pod' || sh === 'beetle') { E(-0.2, 1.3, 1.2, 0.5); sec(); E(-0.2, -1.3, 1.2, 0.5); sec(); E(0, 0, 2.8, 1.3); body(); if (sh === 'beetle') { g.beginPath(); g.moveTo(-2.6, 0); g.lineTo(2, 0); g.stroke(); } }
-      else if (sh === 'manta') { E(0, 0, 2.2, 3.4); sec(); E(0, 0, 2, 1.4); body(); g.beginPath(); g.moveTo(-2, 0); g.lineTo(-4, 0); g.stroke(); }
-      else if (sh === 'saucer') { E(0, 0, 3.2, 3.2); body(); E(0, 0, 1.3, 1.3); g.fillStyle = '#7ad8ff'; g.fill(); g.stroke(); }
-      else if (sh === 'ring') { E(0, 0, 3.2, 3.2); body(); E(0, 0, 2.4, 2.4); g.fillStyle = '#1a2230'; g.fill(); g.stroke(); E(0, 0, 1.4, 0.8); sec(); }
-      else if (sh === 'wedge') { P([[3.6, 0], [-2.6, 2.6], [-2, 0], [-2.6, -2.6]]); body(); P([[1.4, 0], [-1.6, 0.9], [-1.6, -0.9]]); sec(); }
-      else if (sh === 'block') { P([[3.4, 1.1], [3.4, -1.1], [-3, -1.5], [-3, 1.5]]); body(); for (let q = 0; q < 4; q++) { g.fillStyle = S.c2; g.fillRect((-2.6 + q * 1.2) * k, -0.8 * k, 0.8 * k, 1.6 * k); } }
-      else if (sh === 'whale') { E(0, 0, 3.8, 1.6); body(); E(0, 1.9, 1.1, 0.5); sec(); E(0, -1.9, 1.1, 0.5); sec(); }
-      else { P([[4, 0], [2.6, 1.4], [-3.4, 1.4], [-3.4, -1.4], [2.6, -1.4]]); body(); P([[1.2, 1.4], [-2.8, 1.4], [-2.8, 2.6], [1.2, 2.6]]); sec(); P([[1.2, -1.4], [-2.8, -1.4], [-2.8, -2.6], [1.2, -2.6]]); sec(); }
-      g.fillStyle = S.c3; g.shadowColor = S.c3; g.shadowBlur = 8; g.beginPath(); g.arc(-3.3 * k, 0, 0.35 * k, 0, 7); g.fill(); g.restore();
-    };
-    window.openHangar = () => { if (show(hBox)) renderHangar(); };
+    const snapCache = new Map(); // ship id -> a small picture (drawn once)
+    const thumb = (cv, id) => { const c = snapCache.get(id); if (c) { cv.getContext('2d').drawImage(c, 0, 0, cv.width, cv.height); return; }
+      setTimeout(() => { if (!G || !G.game) return; const o = document.createElement('canvas'); o.width = 192; o.height = 120; if (G.game.shipSnap(id, o, 0.8, 0.32)) { snapCache.set(id, o); cv.getContext('2d').drawImage(o, 0, 0, cv.width, cv.height); } }, 30 + snapCache.size * 4); };
+    const ROOM_NAME = { cabin: 'Cabin', cockpit: 'Cockpit', engine: 'Engine room', lounge: 'Lounge', bunks: 'Bunks', cargo: 'Cargo hold', galley: 'Galley', mess: 'Mess hall', bridge: 'Bridge', reactor: 'Reactor', hangar: 'Hangar deck', garden: 'Garden', observe: 'Observation deck' };
+    window.openHangar = () => { if (show(hBox)) { if (!hSel) hSel = (Object.values(SHIPS).find(S => S.tier === hTier && ownsShip(S.id)) || Object.values(SHIPS).find(S => S.tier === hTier)).id; renderHangar(); spinPrev(); } };
+    const spinPrev = () => { cancelAnimationFrame(hRaf); const cv = hBox.querySelector('.hPrev canvas'); if (!cv || hBox.classList.contains('hidden')) return; if (!hDrag) hYaw += 0.006; if (G && G.game) G.game.shipSnap(hSel, cv, hYaw, 0.26); hRaf = requestAnimationFrame(spinPrev); };
     const renderHangar = () => {
       const body = hBox.querySelector('.xBody'); body.textContent = '';
       const tabs = document.createElement('div'); tabs.className = 'xSeg hTabs';
-      SHIP_TIERS.forEach((T, i) => { const b = document.createElement('button'); b.textContent = T.name; b.classList.toggle('on', i === hTier); b.onclick = () => { hTier = i; renderHangar(); }; tabs.appendChild(b); });
+      SHIP_TIERS.forEach((T, i) => { const b = document.createElement('button'); b.textContent = T.name; b.classList.toggle('on', i === hTier); b.onclick = () => { hTier = i; hSel = (Object.values(SHIPS).find(S => S.tier === i && ownsShip(S.id)) || Object.values(SHIPS).find(S => S.tier === i)).id; renderHangar(); spinPrev(); }; tabs.appendChild(b); });
       body.appendChild(tabs);
-      const T = SHIP_TIERS[hTier], top = document.createElement('div'); top.className = 'hTop'; top.innerHTML = '<span></span><b class="hCoins"></b>'; top.firstChild.textContent = T.about; top.lastChild.innerHTML = icon('coin', 16) + ' ' + (isOwner() ? '∞' : prog.coins); body.appendChild(top);
-      if (G && G.ship) { const away = document.createElement('button'); away.className = 'mini'; away.textContent = 'Send your ' + (G.ship.id ? SHIPS[G.ship.id].name : 'ship') + ' away'; away.onclick = () => { hBox.classList.add('hidden'); leaveShip(); }; body.appendChild(away); }
+      const S = SHIPS[hSel], D = shipDesign(hSel), mine = ownsShip(hSel), here = Flight.ship && Flight.ship.id === hSel;
+      // the big preview: drag it to turn the ship
+      const pv = document.createElement('div'); pv.className = 'hPrev'; const cv = document.createElement('canvas'); cv.width = 640; cv.height = 300; pv.appendChild(cv);
+      cv.onpointerdown = e => { hDrag = { x: e.clientX, y: hYaw }; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (hDrag) hYaw = hDrag.y - (e.clientX - hDrag.x) * 0.01; }; cv.onpointerup = cv.onpointercancel = () => { hDrag = null; };
+      const info = document.createElement('div'); info.className = 'hInfo';
+      const h = document.createElement('div'); h.className = 'hName'; const nm = document.createElement('b'); nm.textContent = S.name; const cl = document.createElement('span'); cl.textContent = SHIP_TIERS[S.tier].name.replace(/s$/, ''); h.append(nm, cl);
+      const T = SHIP_TIERS[S.tier], bar = (label, v, txt) => { const r = document.createElement('div'); r.className = 'hStat'; r.innerHTML = '<span></span><i><u></u></i><em></em>'; r.children[0].textContent = label; r.querySelector('u').style.width = Math.round(Math.max(0.06, Math.min(1, v)) * 100) + '%'; r.children[2].textContent = txt; return r; };
+      const rooms = document.createElement('p'); rooms.className = 'hRooms'; rooms.textContent = D.rooms.map(r => ROOM_NAME[r.type] || r.type).join(' · ');
+      info.append(h, bar('Length', S.len / 340, Math.round(S.len) + ' m'), bar('Speed', (S.speed - 60) / 60, Math.round(S.speed) + ' m/s'), bar('Room', D.rooms.length / 6, D.rooms.length + ' rooms'), rooms);
+      const act = document.createElement('div'); act.className = 'hAct';
+      const coins = document.createElement('b'); coins.className = 'hCoins'; coins.innerHTML = icon('coin', 16) + ' ' + (isOwner() ? '∞' : prog.coins.toLocaleString()); act.appendChild(coins);
+      if (here) { const b = document.createElement('button'); b.className = 'mini'; b.textContent = 'Send it away'; b.onclick = () => { if (Flight.sendAway()) { hBox.classList.add('hidden'); } }; act.appendChild(b); }
+      else if (mine) { const b = document.createElement('button'); b.className = 'mini go'; b.textContent = S.space ? 'Beam aboard' : 'Call it here'; b.onclick = () => { if (Flight.flying || Flight.inside) { showToast('Get out of your ship first', 1500); return; } hBox.classList.add('hidden'); Flight.call(hSel); }; act.appendChild(b); }
+      else { const can = prog.coins >= S.cost, b = document.createElement('button'); b.className = 'mini buy'; b.innerHTML = 'Buy for ' + icon('coin', 14) + ' ' + S.cost.toLocaleString(); b.disabled = !can; if (!can) b.title = 'You need ' + (S.cost - prog.coins).toLocaleString() + ' more coins';
+        b.onclick = () => bxConfirm('Buy the ' + S.name + ' for ' + S.cost.toLocaleString() + ' coins?', () => { if (prog.coins < S.cost) return; prog.coins -= S.cost; (prog.own.ship || (prog.own.ship = {}))[S.id] = 1; prog.dirty = true; prog.save(); Sound.play('chest'); showToast('The ' + S.name + ' is yours!', 2000); renderHangar(); spinPrev(); renderBag(); }); act.appendChild(b); }
+      if (myLook().og.includes('ship') && !G.ship) { const b = document.createElement('button'); b.className = 'mini'; b.textContent = 'Owner ship'; b.onclick = () => { hBox.classList.add('hidden'); toggleShip('og'); }; act.appendChild(b); }
+      info.appendChild(act);
+      const top = document.createElement('div'); top.className = 'hMain'; top.append(pv, info); body.appendChild(top);
       const grid = document.createElement('div'); grid.className = 'hGrid'; body.appendChild(grid);
-      for (const S of Object.values(SHIPS)) { if (S.tier !== hTier) continue;
-        const card = document.createElement('div'), mine = ownsShip(S.id); card.className = 'hCard' + (mine ? ' own' : '');
-        const cv = document.createElement('canvas'); cv.width = cv.height = 120; shipPic(cv, S);
-        const nm = document.createElement('b'); nm.textContent = S.name;
-        const st = document.createElement('span'); st.className = 'xDim'; st.textContent = 'Speed ' + Math.round(S.speed) + (S.cabin ? ' · cabin' : '');
-        const btn = document.createElement('button'); btn.className = 'mini';
-        if (mine) { btn.textContent = 'Call it'; btn.classList.add('go'); btn.onclick = () => { hBox.classList.add('hidden'); if (G && G.ship) { showToast('Send your ship away first', 1500); return; } toggleShip(S.id); }; }
-        else { const can = prog.coins >= S.cost; btn.innerHTML = icon('coin', 14) + ' ' + S.cost.toLocaleString(); btn.disabled = !can; btn.title = can ? 'Buy it' : 'You need ' + (S.cost - prog.coins).toLocaleString() + ' more coins';
-          btn.onclick = () => bxConfirm('Buy the ' + S.name + ' for ' + S.cost.toLocaleString() + ' coins?', () => { if (prog.coins < S.cost) return; prog.coins -= S.cost; (prog.own.ship || (prog.own.ship = {}))[S.id] = 1; prog.dirty = true; prog.save(); Sound.play('chest'); showToast('The ' + S.name + ' is yours!', 2000); renderHangar(); renderBag(); }); }
-        card.append(cv, nm, st, btn); grid.appendChild(card);
-      }
+      for (const Q of Object.values(SHIPS)) { if (Q.tier !== hTier) continue;
+        const card = document.createElement('button'), own = ownsShip(Q.id); card.className = 'hCard' + (own ? ' own' : '') + (Q.id === hSel ? ' sel' : '');
+        const c2 = document.createElement('canvas'); c2.width = 192; c2.height = 120; thumb(c2, Q.id);
+        const n2 = document.createElement('b'); n2.textContent = Q.name; const st = document.createElement('span'); st.className = 'xDim'; st.innerHTML = own ? 'Yours' : icon('coin', 12) + ' ' + Q.cost.toLocaleString();
+        card.append(c2, n2, st); card.onclick = () => { hSel = Q.id; renderHangar(); spinPrev(); }; grid.appendChild(card); }
     };
-    $('unbuckleBtn').onclick = () => unbuckle();
-    // decorate your cabin: tap a thing to put it down in front of you, or take away the nearest one
-    const dBox = panel('decoBox', 'Decorate your cabin'); dBox.classList.add('wide');
+    $('unbuckleBtn').onclick = () => { if (Flight.flying) Flight.getUp(); else unbuckle(); };
+    // ---------- decorate your ship: pick a thing, see it where it will go, turn it, put it down; pick things back up ----------
+    const dBox = panel('decoBox', 'Decorate'); dBox.classList.add('wide', 'shipMenu');
+    const dBar = document.createElement('div'); dBar.id = 'placeBar'; dBar.className = 'hidden'; dBar.innerHTML = '<span></span><button class="mini">Turn</button><button class="mini go">Put it here</button><button class="mini">Cancel</button>'; $('hud').appendChild(dBar);
+    let placing = null; // { kind: 'deco' | 'st', k, r, was }
+    const endPlace = () => { placing = null; Flight.ghost = null; dBar.classList.add('hidden'); };
+    const decoMesh = k => G.game.rigFor('decor:' + k, gl => { const m = new MeshBuilder(); m.lowpoly = false; DECOR[k].f(m, h => hex(h)); return m.build(gl); });
+    const decoSpot = () => { const S = Flight.ship, D = S.D, q = Flight.toL(G.body.p), f = G.game.forward(), c = Math.cos(S.hd), n = Math.sin(S.hd), lx = f[0] * c + f[1] * n, lz = -f[0] * n + f[1] * c;
+      const x = Math.max(D.xa + 0.7, Math.min(D.xb - 0.7, q[0] + lx * 2)), w = D.W(x) - 0.5, z = Math.max(-w, Math.min(w, q[2] + lz * 2)); return [+x.toFixed(2), +z.toFixed(2)]; };
+    const startPlace = (k, r = 0, was = null) => { placing = { kind: 'deco', k, r, was }; dBar.firstChild.textContent = DECOR[k].name; dBar.classList.remove('hidden'); dBox.classList.add('hidden');
+      Flight.ghost = (Gx, S) => { if (!S || !placing || placing.kind !== 'deco') return; const [x, z] = decoSpot(), M = M4.mul(Flight.hook.model(), M4.model([x, S.D.f + 0.01, z], M4.rotY(placing.r)));
+        Gx.flat(0); Gx.tex(0); Gx.mat(1, 0.3, 0.3); Gx.blend(true); Gx.depthWrite(false); Gx.draw(decoMesh(placing.k), M, 0.55, [0.7, 1, 0.85], 0.25); Gx.depthWrite(true); Gx.blend(false); }; };
+    dBar.children[1].onclick = () => { if (placing) placing.r = (placing.r + Math.PI / 4) % (Math.PI * 2); };
+    dBar.children[3].onclick = () => { if (placing && placing.was) { placing.was(); } endPlace(); };
+    dBar.children[2].onclick = () => { if (!placing) return; const p = placing;
+      if (p.kind === 'deco') { const S = Flight.ship; if (!S || !Flight.inside) { endPlace(); return; } const [x, z] = decoSpot(), l = cabinDecor(S.id); l.push([p.k, x, z, +p.r.toFixed(3)]); saveCabinDecor(S.id, l); Flight.redo(); Sound.play('pickup'); }
+      else p.put(); endPlace(); };
     $('decoBtn').onclick = () => { if (show(dBox)) renderDeco(); };
     const renderDeco = () => {
-      const body = dBox.querySelector('.xBody'); body.textContent = ''; const c = G && G.game.cave; if (!c || !c.ship) { dBox.classList.add('hidden'); return; }
-      const list = cabinDecor(c.id), tip = document.createElement('p'); tip.className = 'xDim'; tip.textContent = list.length + ' things in your ' + SHIPS[c.id].name + '. Tap one to put it where you are standing.'; body.appendChild(tip);
-      const grid = document.createElement('div'); grid.className = 'hGrid'; body.appendChild(grid);
-      const rebuild = () => { const was = G.game.caves.get(c.key); const n = new ShipCabin(c.id, c.o); n.ex = was.ex; n.build(G.game.gfx); G.game.caves.set(c.key, n); G.game.cave = n; };
-      for (const [k, d] of Object.entries(DECOR)) { const b = document.createElement('button'); b.className = 'hCard decoCard'; b.innerHTML = '<b></b>'; b.firstChild.textContent = d.name;
-        b.onclick = () => { const p = G.body.p, f = G.game.forward(), x = Math.max(-c.W + 0.8, Math.min(c.W - 0.8, p[0] + f[0] * 1.6 - c.o[0])), z = Math.max(-c.D + 0.8, Math.min(c.D - 0.8, p[2] + f[1] * 1.6 - c.o[2]));
-          const l = cabinDecor(c.id); l.push([k, +x.toFixed(2), +z.toFixed(2), +Math.atan2(-f[0], -f[1]).toFixed(2)]); saveCabinDecor(c.id, l); rebuild(); Sound.play('pickup'); renderDeco(); };
-        grid.appendChild(b); }
-      const rm = document.createElement('button'); rm.className = 'mini'; rm.textContent = 'Take away the nearest thing'; rm.disabled = !list.length;
-      rm.onclick = () => { const p = G.body.p, l = cabinDecor(c.id); let bi = -1, bd = 1e9; l.forEach((d, i) => { const dd = Math.hypot(c.o[0] + d[1] - p[0], c.o[2] + d[2] - p[2]); if (dd < bd) { bd = dd; bi = i; } }); if (bi >= 0) { l.splice(bi, 1); saveCabinDecor(c.id, l); rebuild(); renderDeco(); } };
+      const body = dBox.querySelector('.xBody'); body.textContent = ''; const S = Flight.ship; if (!S || !Flight.inside) { dBox.classList.add('hidden'); return; }
+      const list = cabinDecor(S.id), tip = document.createElement('p'); tip.className = 'xDim'; tip.textContent = list.length + ' things in your ' + SHIPS[S.id].name + '. Pick one, then walk to where it should go.'; body.appendChild(tip);
+      const grid = document.createElement('div'); grid.className = 'hGrid decoGrid'; body.appendChild(grid);
+      for (const [k, d] of Object.entries(DECOR)) { const b = document.createElement('button'); b.className = 'hCard decoCard'; b.innerHTML = '<b></b>'; b.firstChild.textContent = d.name; b.onclick = () => startPlace(k); grid.appendChild(b); }
+      const rm = document.createElement('button'); rm.className = 'mini'; rm.textContent = 'Pick up the nearest thing'; rm.disabled = !list.length;
+      rm.onclick = () => { const q = Flight.toL(G.body.p), l = cabinDecor(S.id); let bi = -1, bd = 4; l.forEach((d, i) => { const dd = Math.hypot(d[1] - q[0], d[2] - q[2]); if (dd < bd) { bd = dd; bi = i; } });
+        if (bi < 0) { showToast('Stand next to the thing you want to pick up', 1500); return; } const [it] = l.splice(bi, 1); saveCabinDecor(S.id, l); Flight.redo(); startPlace(it[0], it[3] || 0, () => { const l2 = cabinDecor(S.id); l2.push(it); saveCabinDecor(S.id, l2); Flight.redo(); }); };
       body.appendChild(rm);
     };
-    // building space stations: tap a part and it appears in front of you, out in space
-    const stBox = panel('stBox', 'Build in space'); stBox.classList.add('wide');
+    // ---------- building space stations: see the part where it will go, turn it, build it; it lines up with parts nearby ----------
+    const stBox = panel('stBox', 'Build in space'); stBox.classList.add('wide', 'shipMenu');
     $('stBtn').onclick = () => { if (show(stBox)) renderSt(); };
-    const stPic = (cv, k, P) => { const g = cv.getContext('2d'), w = cv.width, c = P.c; g.fillStyle = '#0b1026'; g.fillRect(0, 0, w, w); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.2 + (i * 37 % 10) / 15) + ')'; g.fillRect((i * 53) % w, (i * 29) % w, 1.5, 1.5); }
-      g.save(); g.translate(w / 2, w / 2); g.fillStyle = c; g.strokeStyle = '#e8eef7'; g.lineWidth = 3; g.shadowColor = c; g.shadowBlur = 10; const r = w * 0.3;
-      if (['hub', 'beacon', 'reactor'].includes(k)) { g.beginPath(); g.arc(0, 0, r * (k === 'beacon' ? 0.5 : 0.9), 0, 7); g.fill(); g.stroke(); }
-      else if (['ring', 'gate'].includes(k)) { g.lineWidth = 8; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.fillStyle = '#e8eef7'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); }
-      else if (['solar', 'mirror'].includes(k)) { g.fillStyle = '#c8ccd4'; g.fillRect(-r * 1.3, -3, r * 2.6, 6); g.fillStyle = c; for (const sd of [-1, 1]) g.fillRect(sd > 0 ? r * 0.2 : -r * 1.3, -r * 0.6, r * 1.1, r * 1.2); }
-      else if (['tower', 'antenna'].includes(k)) { g.beginPath(); g.moveTo(-r * 0.4, r); g.lineTo(r * 0.4, r); g.lineTo(0, -r * 1.2); g.closePath(); g.fill(); g.stroke(); }
-      else if (k === 'dome') { g.beginPath(); g.arc(0, r * 0.4, r, Math.PI, 0); g.closePath(); g.fillStyle = 'rgba(160,220,255,0.35)'; g.fill(); g.stroke(); g.fillStyle = c; g.fillRect(-r, r * 0.4, r * 2, 6); }
-      else { g.fillRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2); g.strokeRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2); }
-      g.restore(); };
+    const stMesh = k => G.game.rigFor('stpart:' + k, gl => { const m = new MeshBuilder(); m.lowpoly = false; STATION_PARTS[k].f(m, m, h => hex(h), m); return m.build(gl); });
+    const stSpot = () => { const R = G.game.realm, S = Flight.ship, flying = Flight.flying, f = G.game.forward(), cp = G.game.cam.pitch, base = flying ? S.p : G.body.p, d = flying ? S.D.L * 0.5 + 40 : 24;
+      let at = [base[0] + f[0] * d * Math.cos(cp * 0.5) - R.o[0], base[1] - (flying ? Math.sin(cp) * d : 2) - R.o[1], base[2] + f[1] * d * Math.cos(cp * 0.5) - R.o[2]];
+      // line up with the nearest part (same height, on a 4 m grid from it)
+      let near = null, nd = 70; for (const q of stationList()) { const dd = Math.hypot(q[1] - at[0], q[2] - at[1], q[3] - at[2]); if (dd < nd) { nd = dd; near = q; } }
+      if (near) at = [near[1] + Math.round((at[0] - near[1]) / 4) * 4, near[2], near[3] + Math.round((at[2] - near[3]) / 4) * 4]; return at.map(v => +v.toFixed(1)); };
     const renderSt = () => {
       const body = stBox.querySelector('.xBody'); body.textContent = ''; const R = G && G.game.realm;
       if (!R || R.kind !== 'orbit') { const p = document.createElement('p'); p.textContent = 'Fly a ship up into space to build stations there.'; body.appendChild(p); return; }
-      const list = stationList(), top = document.createElement('div'); top.className = 'hTop'; top.innerHTML = '<span></span><b class="hCoins"></b>'; top.firstChild.textContent = list.length + ' parts built. Tap a part to put it in front of you. Stand on decks and docks!'; top.lastChild.innerHTML = icon('coin', 16) + ' ' + (isOwner() ? '∞' : prog.coins); body.appendChild(top);
+      const list = stationList(), top = document.createElement('div'); top.className = 'hTop'; top.innerHTML = '<span></span><b class="hCoins"></b>'; top.firstChild.textContent = list.length + ' parts built. Pick a part, aim where it goes, then build it. New parts line up with parts nearby.'; top.lastChild.innerHTML = icon('coin', 16) + ' ' + (isOwner() ? '∞' : prog.coins.toLocaleString()); body.appendChild(top);
       const grid = document.createElement('div'); grid.className = 'hGrid'; body.appendChild(grid);
-      const rebuild = () => { buildStations(R, G.game.gfx); };
       for (const [k, P] of Object.entries(STATION_PARTS)) {
-        const card = document.createElement('div'); card.className = 'hCard'; const cv = document.createElement('canvas'); cv.width = cv.height = 96; stPic(cv, k, P);
-        const nm = document.createElement('b'); nm.textContent = P.name; const btn = document.createElement('button'); btn.className = 'mini go'; btn.innerHTML = icon('coin', 14) + ' ' + P.cost.toLocaleString();
-        const can = isOwner() || prog.coins >= P.cost; btn.disabled = !can;
-        btn.onclick = () => { if (!isOwner()) { if (prog.coins < P.cost) return; prog.coins -= P.cost; prog.dirty = true; prog.save(); renderBag(); }
-          const S = G.ship, flying = S && S.st === 'fly', f = G.game.forward(), cp = G.game.cam.pitch, base = flying ? S.p : G.body.p, d = flying ? shipLen(S.id) * 0.5 + 30 : 16;
-          const at = [base[0] + f[0] * d * Math.cos(cp * 0.5), base[1] - (flying ? Math.sin(cp) * d : 2), base[2] + f[1] * d * Math.cos(cp * 0.5)], yaw = Math.round(Math.atan2(-f[0], -f[1]) / (Math.PI / 4)) * Math.PI / 4;
-          const l = stationList(); l.push([k, +(at[0] - R.o[0]).toFixed(1), +(at[1] - R.o[1]).toFixed(1), +(at[2] - R.o[2]).toFixed(1), +yaw.toFixed(3)]); saveStations(l); rebuild(); Sound.play('chest'); showToast(P.name + ' built!', 1200); renderSt(); };
-        card.append(cv, nm, btn); grid.appendChild(card);
+        const card = document.createElement('button'); card.className = 'hCard'; const nm = document.createElement('b'); nm.textContent = P.name; const st = document.createElement('span'); st.className = 'xDim'; st.innerHTML = icon('coin', 12) + ' ' + P.cost.toLocaleString();
+        const can = isOwner() || prog.coins >= P.cost; card.disabled = !can; card.append(nm, st);
+        card.onclick = () => { stBox.classList.add('hidden'); placing = { kind: 'st', k, r: 0, put() { if (!isOwner()) { if (prog.coins < P.cost) return; prog.coins -= P.cost; prog.dirty = true; prog.save(); renderBag(); }
+            const at = stSpot(), l = stationList(); l.push([k, ...at, +this.r.toFixed(3)]); saveStations(l); buildStations(G.game.realm, G.game.gfx); Sound.play('chest'); showToast(P.name + ' built!', 1200); } };
+          dBar.firstChild.textContent = P.name; dBar.classList.remove('hidden');
+          Flight.ghost = Gx => { const RR = G.game.realm; if (!placing || placing.kind !== 'st' || !RR || RR.kind !== 'orbit') return; const at = stSpot(); Gx.flat(0); Gx.tex(0); Gx.mat(1, 0.3, 0.3); Gx.blend(true); Gx.depthWrite(false); Gx.draw(stMesh(placing.k), M4.model([RR.o[0] + at[0], RR.o[1] + at[1], RR.o[2] + at[2]], M4.rotY(placing.r)), 0.5, [0.7, 1, 0.85], 0.25); Gx.depthWrite(true); Gx.blend(false); }; };
+        grid.appendChild(card);
       }
       const rm = document.createElement('button'); rm.className = 'mini'; rm.textContent = 'Take away the nearest part (half your coins back)'; rm.disabled = !list.length;
-      rm.onclick = () => { const p = G.body.p, l = stationList(); let bi = -1, bd = 1e9; l.forEach((q, i) => { const d = Math.hypot(R.o[0] + q[1] - p[0], R.o[1] + q[2] - p[1], R.o[2] + q[3] - p[2]); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) return; const P = STATION_PARTS[l[bi][0]]; l.splice(bi, 1); saveStations(l); if (!isOwner()) { prog.coins += Math.floor(P.cost / 2); prog.dirty = true; prog.save(); renderBag(); } rebuild(); renderSt(); };
+      rm.onclick = () => { const p = G.body.p, l = stationList(); let bi = -1, bd = 1e9; l.forEach((q, i) => { const d = Math.hypot(R.o[0] + q[1] - p[0], R.o[1] + q[2] - p[1], R.o[2] + q[3] - p[2]); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) return; const P = STATION_PARTS[l[bi][0]]; l.splice(bi, 1); saveStations(l); if (!isOwner()) { prog.coins += Math.floor(P.cost / 2); prog.dirty = true; prog.save(); renderBag(); } buildStations(R, G.game.gfx); renderSt(); };
       body.appendChild(rm);
     };
     // a small yes/no box (no browser pop-ups)
@@ -862,7 +869,7 @@
   });
 
   const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
-  const vec = a => Array.isArray(a) && a.length === 3 ? [num(a[0], -LIMIT, LIMIT), num(a[1], -800, 700), num(a[2], -LIMIT, LIMIT)] : null;
+  const vec = a => Array.isArray(a) && a.length === 3 ? [num(a[0], -60000, 60000), num(a[1], -800, 120000), num(a[2], -60000, 60000)] : null; // (space and the Rip are far out)
   const okVec = v => v && v.every(x => x != null);
   function allow(id, kind, per, ms) {
     const k = id + kind, now = performance.now(), list = (G.rate.get(k) || []).filter(t => now - t < ms);
@@ -1603,7 +1610,7 @@
     if (k === 'r') { respawn(); return; }
     if (k === 'o') { $('wardBtn').click(); return; }
     if (k === 'v') { toggleShip(); return; }
-    if (window.NAUTIC_GC && k === 'u') { unbuckle(); return; }
+    if (window.NAUTIC_GC && k === 'u') { if (Flight.flying) Flight.getUp(); else unbuckle(); return; }
     if (k === 'n') { toggleNail(); return; }
     if (k === 'm') { $('musicBtn').click(); return; }
     if (window.NAUTIC_NEW && k === 'g') { BigMap.toggle(); return; }
@@ -1683,140 +1690,52 @@
   }
 
   // ---------- the owner ship: it flies down, you jump in, then you fly it from the cockpit ----------
-  // id: a ship from the hangar (js/ships.js), or 'og' / nothing for the owner ship
+  // ships from the hangar fly with js/flight.js; id 'og' or nothing is the owner's own little ship
   function toggleShip(id) {
     if (!G) return;
+    if (id && id !== 'og') { if (window.NAUTIC_GC) Flight.call(id); return; }
     const b = G.body, f = G.game.forward();
     if (G.ship) { if (G.ship.st === 'fly' || G.ship.st === 'parked') leaveShip(); return; }
-    if (!id || id === 'og') { if (!myLook().og.includes('ship')) return; id = null; }
-    const big = id ? SHIPS[id].size : 1, L = id ? shipLen(id) : 4, tp = [b.p[0] + f[0] * (L * 0.5 + 4), b.p[1] + (id ? 1.6 * big + 1 : 2.4), b.p[2] + f[1] * (L * 0.5 + 4)];
-    G.ship = { id, st: 'arrive', t: 0, from: [tp[0] - f[0] * (45 + L * 3), tp[1] + 35 + L * 2, tp[2] - f[1] * (45 + L * 3)], to: tp, p: [...tp], hd: Math.atan2(f[1], f[0]) };
-    Sound.play('boost'); showToast(id ? 'Here comes the ' + SHIPS[id].name + '!' : 'Here comes your ship!', 1500);
+    if (!myLook().og.includes('ship')) return;
+    const tp = [b.p[0] + f[0] * 6, b.p[1] + 2.4, b.p[2] + f[1] * 6];
+    G.ship = { id: null, st: 'arrive', t: 0, from: [tp[0] - f[0] * 48, tp[1] + 37, tp[2] - f[1] * 48], to: tp, p: [...tp], hd: Math.atan2(f[1], f[0]) };
+    Sound.play('boost'); showToast('Here comes your ship!', 1500);
   }
-  // inside your ship: the cabin is a room below the world (like a cave) while the ship waits where you parked it
-  function cabinFor(id) { const key = 'cabin:' + id, game = G.game; let c = game.caves.get(key); if (!c) { c = new ShipCabin(id, [((SHIPS[id].n % 10) - 5) * 140, -900 - Math.floor(SHIPS[id].n / 10) * 60, 7000]); c.build(game.gfx); game.caves.set(key, c); } return c; }
-  function enterCabin(atSeat) {
-    const S = G.ship, b = G.body, game = G.game; if (!S || !S.id) return;
-    const c = cabinFor(S.id), gy = Math.max(game.T.ground(S.p[0], S.p[2]), SEA), R = game.realm;
-    c.ex = R && R.space ? { p: [...S.p], r: 2, cave: c.key, space: spaceStandNear(R, S.p) || null } : { p: [S.p[0], gy + 1, S.p[2]], r: 2.5, cave: c.key };
-    game.cave = c; b.p = atSeat ? [c.seat[0] - 1.6, c.o[1] + 1, c.o[2]] : [c.exit[0] + 2.5, c.o[1] + 1, c.exit[2]]; b.v = [0, 0, 0]; b.tpCool = 1; b.caveLock = null; G.me.p = b.p;
-    showToast(atSeat ? 'Unbuckled! Walk around, tap Decorate, roll onto the glowing seat to fly, or out the ring to go outside' : 'Inside the ' + SHIPS[S.id].name, 3000); updShipBtns();
-  }
-  function unbuckle() { const S = G.ship; if (!S || S.st !== 'fly' || !S.id) return; S.st = 'parked'; G.me.ship = false; G.game.fpv = null; G.game.cam.dist = S.camWas || 6; enterCabin(true); }
-  function rebuckle() { const S = G.ship, b = G.body; if (!S) return; G.game.cave = null; G.game.realm = G.game.realmAt(S.p); b.p = [...S.p]; G.me.p = b.p; b.v = [0, 0, 0]; S.st = 'fly'; S.t = 0; G.me.ship = S.id; S.camWas = G.game.cam.dist; G.game.cam.dist = Math.max(8, shipLen(S.id) * 1.35); Sound.play('tp'); showToast('Buckled in. Fly!', 1200); updShipBtns(); }
-  // each frame: the seat inside, and the boarding beam under a parked ship
-  function cabinStep() {
-    const S = G.ship, b = G.body, game = G.game; if (!S || !S.id) return;
-    const c = game.cave;
-    if (c && c.ship && c.id === S.id) { if (Math.hypot(b.p[0] - c.seat[0], b.p[2] - c.seat[2]) < 1.1 && b.p[1] < c.o[1] + 2.5) rebuckle(); return; }
-    const R = game.realm;
-    if (R && R.space && !game.cave) { // walking about in space: roll back to the ship to get in; fall off and you are back inside
-      if (S.st === 'parked' && !b.caveLock && Math.hypot(b.p[0] - S.p[0], b.p[1] - S.p[1], b.p[2] - S.p[2]) < shipLen(S.id) * 0.5 + 4) enterCabin(false);
-      else if (S.st === 'parked' && b.p[1] < R.o[1] - R.half[1] + 150) { enterCabin(false); showToast('You floated off! Back in your ship', 2000); }
-      return;
-    }
-    if (S.st === 'parked' && !game.cave && !b.caveLock) { const gy = Math.max(game.T.ground(S.p[0], S.p[2]), SEA); if (Math.hypot(b.p[0] - S.p[0], b.p[2] - S.p[2]) < 2.6 && b.p[1] < gy + 3 && b.p[1] < S.p[1]) enterCabin(false); }
-  }
-  // ---------- space: fly a ship straight up past the clouds ----------
-  // returns true when the ship jumped somewhere new this frame
-  let spaceHintT = 0;
-  const v3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len3 = v => Math.hypot(v[0], v[1], v[2]);
-  function faceShip(S, d) { S.hd = Math.atan2(d[2], d[0]); const cam = G.game.cam; cam.yaw = Math.atan2(-Math.cos(S.hd), -Math.sin(S.hd)); cam.pitch = 0.05; S.v = [0, 0, 0]; }
-  function spaceStep(S) {
-    const game = G.game, R = game.realm, now = performance.now();
-    if (!R) {
-      if (game.cave || S.p[1] > 5000) return false; // (still in space, the world just hasn't caught up yet)
-      if (S.p[1] > 900 && now - spaceHintT > 20000) { spaceHintT = now; showToast('Keep flying up to reach space!', 2500); }
-      if (S.p[1] >= 1490) { goSpace(S); return true; }
-      return false;
-    }
-    if (!R.space) return false;
-    const o = R.o, h = R.half;
-    S.p[0] = Math.max(o[0] - h[0] + 30, Math.min(o[0] + h[0] - 30, S.p[0])); S.p[2] = Math.max(o[2] - h[0] + 30, Math.min(o[2] + h[0] - 30, S.p[2])); S.p[1] = Math.max(o[1] - h[1] + 30, Math.min(o[1] + h[1] - 30, S.p[1]));
-    if (R.kind === 'orbit') {
-      const ds = v3(S.p, R.sunAt), dl = len3(ds);
-      if (dl < SUN_R + 90) { S.p = R.sunAt.map((v, i) => v + ds[i] / dl * (SUN_R + 90)); S.v = [0, 0, 0]; if (now - (G.hotT || 0) > 2500) { G.hotT = now; fx('ouch', 'Too hot! Fly away from the sun'); } }
-      for (let k = 0; k < SPACE_PLANETS.length; k++) { const P = SPACE_PLANETS[k]; if (P.at && len3(v3(S.p, P.at)) < P.r + 20) { landOn(S, k); return true; } }
-      const rp = o.map((v, i) => v + RIP.p[i]); if (len3(v3(S.p, rp)) < RIP.r * 0.8) { intoRift(S); return true; }
-    } else {
-      const bp = o.map((v, i) => v + RIFT_BACK.p[i]); if (len3(v3(S.p, bp)) < RIFT_BACK.r * 0.8) { outOfRift(S); return true; }
-    }
-    return false;
-  }
-  const planetHere = () => (REGIONS[G.region || 'berekor'] || {}).planet || 'Nautara';
-  function goSpace(S) {
-    const R = G.game.realmGet('orbit'), k = Math.max(0, SPACE_PLANETS.findIndex(q => q.name === planetHere())), P = SPACE_PLANETS[k], out = v3(P.at, R.sunAt), ol = len3(out);
-    G.spaceFrom = { region: G.region || 'berekor', x: S.p[0], z: S.p[2] };
-    S.p = P.at.map((v, i) => v + out[i] / ol * (P.r + 170) + (i === 1 ? 60 : 0)); faceShip(S, out.map(v => -v)); G.body.p = [...S.p]; G.game.realm = R;
-    banner('Outer space', 'You flew off ' + P.name + '!', 'Fly into a planet to land on it. Somewhere out here is the Rip…', 5000); Sound.play('discover');
-    if (prog.mark('space', 'orbit')) setTimeout(() => { prog.give(500); prog.save(); showToast('First time in space! +' + coinsX(500) + ' coins', 3000); Sound.play('coin'); }, 1500);
-  }
-  function landOn(S, k) {
-    const P = SPACE_PLANETS[k];
-    if (P.name === planetHere()) { // back down where you took off
-      const f = G.spaceFrom && G.spaceFrom.region === (G.region || 'berekor') ? G.spaceFrom : { x: 0, z: 12 };
-      S.p = [f.x, 1380, f.z]; G.body.p = [...S.p]; G.game.realm = null; G.game.cam.pitch = 0.5; banner('Welcome back to ' + P.name, REGIONS[G.region || 'berekor'].name, 'Fly down to land', 3500); Sound.play('tp'); return;
-    }
-    const id = Object.keys(REGIONS).find(r => REGIONS[r].planet === P.name && REGIONS[r].built);
-    if (!id || !spaceTravel) { const away = v3(S.p, P.at), l = len3(away); S.p = P.at.map((v, i) => v + away[i] / l * (P.r + 60)); showToast(P.name + ' is not ready to land on yet', 2000); return; }
-    const ship = S.id, first = prog.mark('planets', P.name);
-    S.v = [0, 0, 0]; S.p = P.at.map((v, i) => v + (i === 1 ? P.r + 40 : 0));
-    setTimeout(() => { if (!G || !spaceTravel(id, null)) return;
-    let n = 0; const t = setInterval(() => { n++; if (G && G.game && G.body && (G.region || 'berekor') === id && n > 6) { clearInterval(t);
-      const b = G.body; G.ship = { id: ship, st: 'fly', t: 0, p: [b.p[0], 700, b.p[2]], hd: 0, v: [0, -30, 0] }; G.me.ship = ship; G.ship.camWas = G.game.cam.dist; G.game.cam.dist = Math.max(8, shipLen(ship) * 1.35); G.game.cam.pitch = 0.5; b.p = [...G.ship.p];
-      banner('You landed on ' + P.name, REGIONS[id].name, 'Fly down, or press U to unbuckle once you land', 4500); Sound.play('discover'); updShipBtns();
-      if (first) { prog.give(750); prog.save(); setTimeout(() => showToast('First visit to ' + P.name + ' from space! +' + coinsX(750) + ' coins', 3000), 2500); }
-    } else if (n > 160) clearInterval(t); }, 250); }, 0);
-  }
-  function intoRift(S) {
-    const R = G.game.realmGet('rift'); S.p = R.o.map((v, i) => v + [0, 260, 420][i]); faceShip(S, [0, 0, -1]); G.body.p = [...S.p]; G.game.realm = R;
-    banner('The Prism Reach', 'You went through the Rip!', 'Visit Tessaron, the cube planet. The little tear behind you goes back.', 6000); Sound.play('discover');
-    if (prog.mark('space', 'rift')) setTimeout(() => { prog.give(1500); prog.save(); showToast('You found the Rip! +' + coinsX(1500) + ' coins', 3500); Sound.play('coin'); }, 2000);
-  }
-  function outOfRift(S) {
-    const R = G.game.realmGet('orbit'), rp = R.o.map((v, i) => v + RIP.p[i]), n = [-RIP.p[0], 0, -RIP.p[2]], nl = len3(n);
-    S.p = rp.map((v, i) => v + n[i] / nl * (RIP.r + 80)); faceShip(S, n); G.body.p = [...S.p]; G.game.realm = R; banner('Outer space', 'Back through the Rip', '', 3000); Sound.play('tp');
-  }
-  function updShipBtns() { const S = G && G.ship, c = G && G.game.cave, R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !(S && S.id && S.st === 'fly')); $('decoBtn').classList.toggle('hidden', !(c && c.ship)); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit' && !c)); }
+  function unbuckle() {}
+  function updShipBtns() { const R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !Flight.flying); $('decoBtn').classList.toggle('hidden', !Flight.inside); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit')); $('beamBtn').classList.toggle('hidden', !Flight.canBeam); const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Flight.flying || (G.ship && G.ship.st === 'fly') || G.me.fly))); }
   function leaveShip() {
     const S = G.ship, b = G.body, game = G.game; if (!S) return;
-    const was = S.st, inCabin = !!(game.cave && game.cave.ship); S.st = 'away'; S.t = 0; G.me.ship = false; game.fpv = null; if (was === 'fly') game.cam.dist = S.camWas || 6;
-    if (inCabin) game.cave = null;
-    if (was === 'parked' && !inCabin) { showToast('Bye ship!', 1000); updShipBtns(); return; }
-    if (S.p[1] > 5000) { respawn(); G.ship = null; showToast('Your ship flew off. You are back on the ground', 2500); updShipBtns(); return; } // sent away in space: back home
-    if (S.id) { const side = [Math.cos(S.hd + Math.PI / 2), Math.sin(S.hd + Math.PI / 2)], L = shipLen(S.id) * 0.5 + 3, x = S.p[0] + side[0] * L, z = S.p[2] + side[1] * L; b.p = [x, was === 'parked' ? Math.max(game.T.ground(x, z), SEA) + 1.5 : S.p[1], z]; }
-    else b.p = [S.p[0], S.p[1] - 1.6, S.p[2]];
-    b.v = [0, 0, 0]; game.cam.pitch = 0.42; $('downBtn').classList.toggle('hidden', !G.me.fly || !Device.useTouch); showToast('Bye ship!', 1000); updShipBtns();
+    const was = S.st; S.st = 'away'; S.t = 0; G.me.ship = false; game.fpv = null;
+    if (was === 'parked') { showToast('Bye ship!', 1000); return; }
+    b.p = [S.p[0], S.p[1] - 1.6, S.p[2]]; b.v = [0, 0, 0]; game.cam.pitch = 0.42; $('downBtn').classList.toggle('hidden', !G.me.fly || !Device.useTouch); showToast('Bye ship!', 1000);
   }
   // returns true while the ship is moving the ball (so normal rolling is skipped)
   function shipStep(dt, ix, iy, up, down) {
     const S = G.ship; if (!S) return false; S.t += dt; const b = G.body, cam = G.game.cam, ease = x => x * x * (3 - 2 * x);
     if (S.st === 'arrive') { const k = ease(Math.min(1, S.t / 1.6)); S.p = S.from.map((v, i) => v + (S.to[i] - v) * k); S.pitch = -0.4 * (1 - k); S.open = ease(Math.max(0, Math.min(1, (S.t - 0.9) / 0.7))); if (S.t >= 1.6) { S.st = 'board'; S.t = 0; S.b0 = [...b.p]; Sound.play('jump'); } return false; }
     if (S.st === 'board') { // jump up and into the seat, then the canopy swings shut
-      const so = S.id ? shipSeat(S.id) : [0.95, 1.3, 0], seat = [S.p[0] + Math.cos(S.hd) * so[0], S.p[1] + so[1], S.p[2] + Math.sin(S.hd) * so[0]], k = Math.min(1, S.t / 1.0);
+      const so = [0.95, 1.3, 0], seat = [S.p[0] + Math.cos(S.hd) * so[0], S.p[1] + so[1], S.p[2] + Math.sin(S.hd) * so[0]], k = Math.min(1, S.t / 1.0);
       b.p = S.b0.map((v, i) => v + (seat[i] - v) * ease(k)); b.p[1] += Math.sin(k * Math.PI) * 2.6; b.v = [0, 0, 0];
       S.open = 1 - ease(Math.max(0, Math.min(1, (S.t - 1.05) / 0.5))); if (k >= 1 && S.t > 1.0 && !S.landed) { S.landed = true; Sound.play('land'); }
-      if (S.t >= 1.7) { S.st = 'fly'; G.me.ship = S.id || true; if (S.id) { S.camWas = cam.dist; cam.dist = Math.max(8, shipLen(S.id) * 1.35); } cam.pitch = 0.05; cam.yaw = Math.atan2(-Math.cos(S.hd), -Math.sin(S.hd)); Sound.play('tp'); showToast('Flying! Drag to steer, W/joystick to fly, jump to go up, Shift or down to go down, V to get out', 4000); $('downBtn').classList.toggle('hidden', !Device.useTouch); } return true; }
+      if (S.t >= 1.7) { S.st = 'fly'; G.me.ship = true; cam.pitch = 0.05; cam.yaw = Math.atan2(-Math.cos(S.hd), -Math.sin(S.hd)); Sound.play('tp'); showToast('Flying! Drag to steer, W/joystick to fly, jump to go up, Shift or down to go down, V to get out', 4000); $('downBtn').classList.toggle('hidden', !Device.useTouch); } return true; }
     if (S.st === 'fly') {
-      const cp = Math.cos(cam.pitch), d = [-Math.sin(cam.yaw) * cp, -Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp], rt = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)], sp = (S.id ? SHIPS[S.id].speed : 34) * (G.game.realm && G.game.realm.space ? 5 : 1), big = S.id ? SHIPS[S.id].size : 1;
-      const v = [d[0] * -iy * sp + rt[0] * ix * 16 * big, d[1] * -iy * sp + ((up ? 12 : 0) - (down ? 12 : 0)) * Math.sqrt(big), d[2] * -iy * sp + rt[2] * ix * 16 * big];
+      const cp = Math.cos(cam.pitch), d = [-Math.sin(cam.yaw) * cp, -Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp], rt = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)], sp = 34;
+      const v = [d[0] * -iy * sp + rt[0] * ix * 16, d[1] * -iy * sp + ((up ? 12 : 0) - (down ? 12 : 0)), d[2] * -iy * sp + rt[2] * ix * 16];
       S.v = (S.v || [0, 0, 0]).map((x, i) => x + (v[i] - x) * Math.min(1, dt * 3)); for (let i = 0; i < 3; i++) S.p[i] += S.v[i] * dt;
       if (!G.game.realm) { S.p[0] = Math.max(-LIMIT, Math.min(LIMIT, S.p[0])); S.p[2] = Math.max(-LIMIT, Math.min(LIMIT, S.p[2])); S.p[1] = Math.min(S.p[1], 1500); }
-      if (window.NAUTIC_GC && S.id && spaceStep(S)) return true;
-      if (!G.game.realm && !G.game.cave) S.p[1] = Math.max(S.p[1], Math.max(G.game.T.ground(S.p[0], S.p[2]), SEA) + 1.5 * big);
+      if (!G.game.realm && !G.game.cave) S.p[1] = Math.max(S.p[1], Math.max(G.game.T.ground(S.p[0], S.p[2]), SEA) + 1.5);
       S.hd = Math.atan2(d[2], d[0]); S.pitch = -cam.pitch;
-      b.p = [...S.p]; b.v = [0, 0, 0]; G.game.fpv = S.id ? null : [S.p[0] + d[0] * 0.95, S.p[1] + 1.35, S.p[2] + d[2] * 0.95];
+      b.p = [...S.p]; b.v = [0, 0, 0]; G.game.fpv = [S.p[0] + d[0] * 0.95, S.p[1] + 1.35, S.p[2] + d[2] * 0.95];
       return true;
     }
-    if (S.st === 'parked') { S.pitch = 0; S.open = 0; if (!G.game.realm && S.p[1] < 5000) { const big = S.id ? SHIPS[S.id].size : 1, hy = Math.max(G.game.T.ground(S.p[0], S.p[2]), SEA) + 2.2 + 1.4 * big; S.p[1] += (hy - S.p[1]) * Math.min(1, dt * 1.5); } return false; }
-    if (S.st === 'away') { S.open = 0; const k = S.id ? Math.sqrt(SHIPS[S.id].size) : 1; S.p[1] += dt * 25 * k; S.p[0] += Math.cos(S.hd) * dt * 40 * k; S.p[2] += Math.sin(S.hd) * dt * 40 * k; if (S.t > 2.2 + k) G.ship = null; return false; }
+    if (S.st === 'away') { S.open = 0; S.p[1] += dt * 25; S.p[0] += Math.cos(S.hd) * dt * 40; S.p[2] += Math.sin(S.hd) * dt * 40; if (S.t > 3.2) G.ship = null; return false; }
     return false;
   }
 
   // ---------- activities ----------
   function activities(now) {
     const b = G.body, game = G.game;
-    if (window.NAUTIC_GC) { cabinStep(); updShipBtns(); if (now - (G.payT || (G.payT = now)) > 120000) { G.payT = now; prog.give(10); prog.save(); renderBag(); showToast('+' + coinsX(10) + ' coins for playing', 1500); } }
+    if (window.NAUTIC_GC) { updShipBtns(); if (now - (G.payT || (G.payT = now)) > 120000) { G.payT = now; prog.give(10); prog.save(); renderBag(); showToast('+' + coinsX(10) + ' coins for playing', 1500); } }
     for (const it of game.nearbyItems(b.p)) { // pick up items you roll into
       const pr = G.me.gadget === 'magnet' || (gadgetFx(G.me.gadget) || {}).magnet ? 5.5 : 1.4; if (Math.abs(it.p[0] - b.p[0]) > pr || Math.abs(it.p[2] - b.p[2]) > pr || Math.abs(it.p[1] - b.p[1]) > pr + 0.2) continue;
       if (it.type === 'trophy') { if (!G.inv.trophy) { gotItem('trophy'); sys('You beat the parkour climb!'); } continue; }
@@ -1882,7 +1801,7 @@
     }
   }
 
-  if (new URLSearchParams(location.search).has('debug')) window.__funz = () => G;
+  if (new URLSearchParams(location.search).has('debug')) { window.__funz = () => G; window.__play = (s, r) => play(s || { id: 'test', name: 'Test', vis: 'link', pw: '', mods: [], test: true }, r); }
   const NO_RENDER = new URLSearchParams(location.search).has('norender'); // for tests
 
   // testing a mod from the Mod Editor: ?modtest=<id>&at=x,y,z (offline, just you, nothing saved)
@@ -1921,18 +1840,20 @@
       jump: !G.frozen && !blind && !MP.frozen && (keys.has(' ') || jumpHeld), up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld };
     const gset = new Set(m.gadget && m.gadget !== 'none' ? [m.gadget] : []), gfx = gadgetFx(m.gadget);
     if (gfx) { if (gfx.float) gset.add('balloon'); if (gfx.glide) gset.add('glider'); if (gfx.dive) gset.add('snorkel'); if (gfx.glow) gset.add('lantern'); }
-    if (G.ship && G.ship.st === 'fly') { ix = stick.id !== null ? stick.x : ix; }
+    if ((G.ship && G.ship.st === 'fly') || (window.NAUTIC_GC && Flight.flying)) { ix = stick.id !== null ? stick.x : ix; }
+    if (window.NAUTIC_GC) G.game.shipHook = Flight.hook;
+    const flown = window.NAUTIC_GC && Flight.step(dt, ix, iy, input.up, input.down), fo = window.NAUTIC_GC ? Flight.opts() : {};
     for (const k of m.og || []) gset.add(k);
     if (G.chase && !G.chase.update(dt, b, now, G.nail)) endChase();
     if (G.game.park) G.game.park.update(dt, b, input, now, parkUI);
     const fishing = G.game.pier && G.game.pier.update(dt, b, input, now, gameUI, { night: G.dark > 0.3, rain: (G.game.rain || 0) > 0.3 });
     const skyHold = G.game.sky && G.game.sky.update(dt, b, now, gameUI, G.game.cam);
-    if (!fishing && !skyHold && !shipStep(dt, ix, iy, input.up, input.down)) G.game.step(b, input, dt, { fly: m.fly, big: !!G.effects.big || !!MP.big, fast: !!G.effects.fast, superJump: !!G.effects.superJump, g: gset, fx, mod: { speed: (gfx && gfx.speed || 1) * (MP.speed > 0 ? Math.min(MP.speed, 6) : 1), jump: (gfx && gfx.jump || 1) * (MP.jump > 0 ? Math.min(MP.jump, 8) : 1), gravity: MP.gravity != null ? Math.max(0, Math.min(MP.gravity, 5)) : null } });
+    if (!fishing && !skyHold && !flown && !shipStep(dt, ix, iy, input.up, input.down)) G.game.step(b, input, dt, { eva: fo.eva, inShip: fo.inShip, fly: m.fly, big: !!G.effects.big || !!MP.big, fast: !!G.effects.fast, superJump: !!G.effects.superJump, g: gset, fx, mod: { speed: (gfx && gfx.speed || 1) * (MP.speed > 0 ? Math.min(MP.speed, 6) : 1), jump: (gfx && gfx.jump || 1) * (MP.jump > 0 ? Math.min(MP.jump, 8) : 1), gravity: MP.gravity != null ? Math.max(0, Math.min(MP.gravity, 5)) : null } });
     modsFrame(dt);
     if (G.chase && G.chase.anchor) { b.p = [...G.chase.anchor]; b.v = [0, 0, 0]; }
     if (!fishing && !skyHold && G.game.arena && G.game.arena.bounce(b)) Sound.play('boost');
     const RR = G.game.realmAt(b.p);
-    if (RR && b.p[1] < RR.o[1] - 70) { b.p = [...RR.start]; b.v = [0, 0, 0]; showToast('Whoops! Back to the start', 1200); }
+    if (RR && RR.kind !== 'orbit' && b.p[1] < RR.o[1] - 70) { b.p = [...RR.start]; b.v = [0, 0, 0]; showToast('Whoops! Back to the start', 1200); }
     else if (!RR && (G.game.cave && G.game.cave.ship ? b.p[1] < G.game.cave.o[1] - 30 : (b.p[1] < -780 || (b.p[1] < -60 && b.p[1] > -150) || (G.game.cave && b.p[1] < G.game.cave.o[1] - 30)))) { respawn(); showToast('Oops! Back to your spawn point', 1500); }
     m.p = b.p; m.R = b.R; m.r = b.r; m.tp = b.p; m.glow = !!G.effects.glow || gset.has('lantern') || gset.has('aura'); m.big = !!G.effects.big;
     const a = 1 - Math.pow(0.0008, dt); // others glide to where they are and roll
