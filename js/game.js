@@ -456,6 +456,10 @@ class Game {
       const part = this.B.get(Math.floor(x), Math.floor(y), Math.floor(z));
       if (blocked || (part && PARTS[part.id].cat === 'blocks' && !PARTS[part.id].glass)) { d = Math.max(0.9, s - 0.4); break; }
     }
+    { // landmarks, buildings and other solid meshes: pull the camera in front of them so it never looks through walls or rock
+      const tris = [], G = this.realm ? this.realm.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
+      for (const tr of tris) { const tt = rayTri(c.target, dir, tr[0], tr[1], tr[2]); if (tt > 0 && tt < d + 0.3) d = Math.max(0.6, tt - 0.45); }
+    }
     if (insideStation(c.target)) { const R = STATION.R - 2, cc = [STATION.x, STATION.ground, STATION.z]; while (d > 1 && Math.hypot(c.target[0] + dir[0] * d - cc[0], c.target[1] + dir[1] * d - cc[1], c.target[2] + dir[2] * d - cc[2]) > R) d -= 0.5; }
     c.eye = [c.target[0] + dir[0] * d, c.target[1] + dir[1] * d, c.target[2] + dir[2] * d];
     if (this.shake > 0.01) { const s = this.shake, tt = performance.now() / 1000; c.eye = c.eye.map((v, i) => v + (Math.sin(tt * (31 + i * 7)) * 0.6 + (Math.random() - 0.5) * 0.8) * s * 0.55); }

@@ -452,6 +452,12 @@ function buildLand(gl, st, T, I, idx) {
     };
     const coreFn = (y, i, k, ny = 0) => ny > 0.35 && R(i * 13 + k, 91) < 0.6 ? shadeC(topC, 0.85) : shadeC(rockC, 0.5 + R(i * 7 + k, 78) * 0.12); // the rock deep in the cracks
     const ringsOf = F.tubes.map((tb, q) => rockTube(mb, W, { ...tb, r: tb.r.map(x => x * 0.8) }, coreFn, R, q * 1.7 + idx, capC));
+    // a solid rocky foot under the spire, so there's no gap or tunnel between the ground and where the shape starts (twists and bends lift off it)
+    { const tb = F.tubes[0], yTop = base + I.H * 0.26, low = tb.pts.map((p, k) => [p, tb.r[k]]).filter(([p]) => p[1] < yTop);
+      const ma = low.reduce((a, [p]) => a + p[0], 0) / low.length, mbb = low.reduce((a, [p]) => a + p[2], 0) / low.length;
+      const rb = Math.max(...low.map(([p, r]) => Math.hypot(p[0] - ma, p[2] - mbb) + r * 0.85)), pts = [], rr = [];
+      for (let k = 0; k <= 7; k++) { const f = k / 7; pts.push([ma, base - 12 + (yTop - base + 12) * f, mbb]); rr.push(rb * (1.05 - 0.5 * Math.pow(f, 1.6))); }
+      rockTube(mb, W, { pts, r: rr, sides: 14 }, colFn, R, 50 + idx, shadeC(rockC, 0.8)); }
     // little wind-bent pines, bushes and loose boulders on the ledges, so the rock looks lived on
     { let n = 0; for (const rs of ringsOf) for (const [q, p] of (rs.ups || []).entries()) { if (n > 26 || R(q, 96 + n) > 0.45) continue; n++;
       const sc = 1.2 + R(q, 97) * 1.6, kind = cold ? 2 : Math.floor(R(q, 98) * 3);

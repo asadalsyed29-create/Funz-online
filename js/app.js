@@ -1624,7 +1624,7 @@
     if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
     const d = drags.get(e.pointerId); if (!d || !G) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
-    if (d.moved > 6) { const ls = Extra.look; G.game.cam.yaw -= dx * 0.008 * ls; G.game.cam.pitch = G.ship && G.ship.st === 'fly' ? Math.max(-1.3, Math.min(1.3, G.game.cam.pitch + dy * 0.006 * ls)) : Math.max(-0.2, Math.min(1.35, G.game.cam.pitch + dy * 0.006 * ls)); }
+    if (d.moved > 6) { const ls = Extra.look; G.game.cam.yaw -= dx * 0.008 * ls; G.game.cam.pitch = G.ship && G.ship.st === 'fly' ? Math.max(-1.3, Math.min(1.3, G.game.cam.pitch + dy * 0.006 * ls)) : Math.max(-1.2, Math.min(1.4, G.game.cam.pitch + dy * 0.006 * ls)); }
   });
   const endDrag = e => {
     const d = drags.get(e.pointerId); drags.delete(e.pointerId); if (!d || !G || !G.myId) return;
