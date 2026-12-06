@@ -46,7 +46,9 @@ const Sound = {
     try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { this.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { this.ctx = new AC(); } } catch (e) { return; }
     const c = this.ctx;
     try { this.on = localStorage.getItem('funz.music') !== 'off'; } catch (e) {}
-    this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 0.9;
+    // a soft limiter at the end, so loud moments (thunder over a chord) squash a little instead of clipping and crackling
+    try { const L = c.createDynamicsCompressor(); L.threshold.value = -6; L.knee.value = 6; L.ratio.value = 12; L.attack.value = 0.003; L.release.value = 0.25; this.master.connect(L); L.connect(c.destination); } catch (e) { this.master.connect(c.destination); }
     this.mus = c.createGain(); this.mus.gain.value = this.on ? this.music * 0.5 : 0; this.mus.connect(this.master);
     this.fx = c.createGain(); this.fx.gain.value = this.sfx * 0.5; this.fx.connect(this.master);
     // a soft echoey room for the music
@@ -55,7 +57,7 @@ const Sound = {
     this.send = c.createGain(); this.send.gain.value = 1; this.send.connect(this.rev);
     this.bus = c.createGain(); this.bus.connect(this.dry); this.bus.connect(this.send);
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    this.next = c.currentTime + 0.2; this.timer = setInterval(() => this.tick(), 60);
+    this.next = c.currentTime + 0.2; this.timer = setInterval(() => this.tick(), 100);
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
   },
   impulse(sec) {
@@ -81,7 +83,8 @@ const Sound = {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     // if the game stalled (loading, a heavy frame), don't fire all the missed notes at once: skip them and carry on
     if (this.next < c.currentTime - 0.05) { const sx = 60 / this.M().bpm / 4; while (this.next < c.currentTime + 0.02) { this.next += sx; this.step = (this.step + 1) % 16; if (this.step === 0) this.bar++; } }
-    while (this.next < c.currentTime + 0.3) { if (window.NAUTIC_BETA && MOODS_PB[this.want]) this.play16PB(this.next); else this.play16(this.next); this.next += 60 / this.M().bpm / 4; }
+    while (this.next < c.currentTime + 1.0) { // notes are booked a second ahead, so a slow frame on the phone can't leave a hole in the music
+      if (window.NAUTIC_BETA && MOODS_PB[this.want]) this.play16PB(this.next); else this.play16(this.next); this.next += 60 / this.M().bpm / 4; }
   },
   play16(t) {
     if (this.step === 0 && this.bar % 2 === 0 && this.want !== this.mood) { this.mood = this.want; this.bar = 0; this.fade(t); }

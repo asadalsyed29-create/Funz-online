@@ -138,7 +138,7 @@ const SPIRE_ROCK = [
   { name: 'basalt', rock: '#4e4c50', band: '#5e5b60', top: '#4f7a42', bandH: 70 },
   { name: 'limestone', rock: '#cfc9bb', band: '#b5ad9c', top: '#6f9a52', bandH: 34 },
   { name: 'ironstone', rock: '#9a5c44', band: '#7c4634', top: '#8a8a4a', bandH: 28 },
-  { name: 'slate', rock: '#5d6872', band: '#4e5862', top: '#eef2f6', bandH: 18 },
+  { name: 'slate', rock: '#5d6872', band: '#4e5862', top: '#5a7448', bandH: 18 },
 ];
 const SPIRE_TXT = { straight: 'a sheer straight column of rock', elbow: 'a rock tower bent like an elbow', twist: 'a rock tower twisted like a corkscrew', fork: 'a rock tower that splits into two prongs', lean: 'a huge leaning tower of rock', hourglass: 'an hourglass of rock with a wide table on top' };
 // in local units: a = sideways, y = height, b = towards the side the cool place faces. Tubes are rings of rock along a path.
@@ -246,6 +246,69 @@ function slabSkin(mb, dmb, rings, r0, o) {
     }
   }
   return reach;
+}
+
+// ---------- mountain tops ----------
+// an uneven rocky top: knolls, dips and outcrops instead of a flat lid. Returns the ground height at any x, z on it.
+function summitGround(mb, dmb, c, r, seed, o) {
+  const amp = Math.min(15, 4 + r * 0.13), ph = [0, 1, 2, 3, 4, 5].map(k => (Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453 % 1 + 1) % 1 * 6.2832);
+  const kx = Math.cos(ph[4]) * r * 0.3, kz = Math.sin(ph[4]) * r * 0.3; // a knoll off to one side
+  const hAt = (x, z) => { const dx = x - c[0], dz = z - c[2], d = Math.hypot(dx, dz) / r; if (d >= 1) return c[1] + 0.2; const e = 1 - d * d;
+    const b = 0.5 + 0.22 * Math.sin(dx / r * 5.1 + ph[0]) * Math.cos(dz / r * 4.3 + ph[1]) + 0.16 * Math.sin((dx + dz) / r * 9.7 + ph[2]) + 0.1 * Math.cos((dx - dz) / r * 15 + ph[3]);
+    const kn = Math.exp(-((dx - kx) ** 2 + (dz - kz) ** 2) / (r * r * 0.08)) * 0.7;
+    return c[1] + 0.2 + amp * e * Math.max(0, b + kn); };
+  const NR = 7, NA = 28, P = [];
+  for (let i = 0; i <= NR; i++) for (let k = 0; k < NA; k++) { const rr = i / NR * r * 1.0, a = k / NA * 6.2832 + (i % 2) * 0.11, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr; P.push([x, hAt(x, z), z]); }
+  const at = (i, k) => P[i * NA + ((k % NA) + NA) % NA];
+  const put = (A, B, Cc, col) => { const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]], ny = u[2] * v[0] - u[0] * v[2]; if (ny >= 0) mb.tri(A, B, Cc, col); else mb.tri(A, Cc, B, col); };
+  const colAt = (A, Cc, M, q) => { const steep = Math.abs(Cc[1] - A[1]) / (Math.hypot(Cc[0] - A[0], Cc[2] - A[2]) + 0.1) > 0.5;
+    const n = Math.sin(M[0] * 0.07 + ph[5]) * Math.cos(M[2] * 0.06 + ph[0]) + Math.sin((M[0] + M[2]) * 0.13 + ph[1]) * 0.4 + (o.R(q, seed + 3) - 0.5) * 0.25;
+    if (steep || n > 0.7) return shadeC(o.rock, 0.82 + o.R(q, seed + 4) * 0.22);
+    return shadeC(o.top, 0.88 + o.R(q, seed + 5) * 0.16); };
+  let q = 0;
+  for (let i = 0; i < NR; i++) for (let k = 0; k < NA; k++) { const A = at(i, k), B = at(i, k + 1), Cc = at(i + 1, k + 1), D = at(i + 1, k); q++; const col = colAt(A, Cc, [(A[0] + B[0] + Cc[0] + D[0]) / 4, (A[1] + B[1] + Cc[1] + D[1]) / 4, (A[2] + B[2] + Cc[2] + D[2]) / 4], q); put(A, B, Cc, col); put(A, Cc, D, col); }
+  // outcrops: tilted blocks of rock breaking through, and loose boulders
+  const no = 2 + Math.floor(o.R(seed, 7) * 3);
+  for (let t = 0; t < no; t++) { const a = o.R(t, seed + 8) * 6.2832, d = r * (0.35 + o.R(t, seed + 9) * 0.45), x = c[0] + Math.cos(a) * d, z = c[2] + Math.sin(a) * d, y = hAt(x, z), w = 2.5 + o.R(t, seed + 10) * 4, h = 2 + o.R(t, seed + 11) * 5;
+    if (o.keep && o.keep.some(p => Math.hypot(p[0] - x, p[2] - z) < p[3] + w + 2)) continue;
+    mb.push([x, y, z], M4.mul3(M4.rotY(a), M4.rotZ((o.R(t, seed + 12) - 0.5) * 0.5))); mb.box(-w, -2, -w * 0.7, w, h, w * 0.7, [...shadeC(o.rock, 0.8 + o.R(t, seed + 13) * 0.2).slice(0, 3), 0.991]); mb.pop(); }
+  for (let t = 0; t < 10; t++) { const a = o.R(t, seed + 14) * 6.2832, d = r * (0.2 + o.R(t, seed + 15) * 0.75), x = c[0] + Math.cos(a) * d, z = c[2] + Math.sin(a) * d; if (o.keep && o.keep.some(p => Math.hypot(p[0] - x, p[2] - z) < p[3] + 2)) continue; dmb.ico(x, hAt(x, z) + 0.3, z, 0.6 + o.R(t, seed + 16) * 1.4, 0, () => shadeC(o.rock, 0.75 + o.R(t, seed + 17) * 0.25)); }
+  return hAt;
+}
+// a small wooden cabin, each one its own size, wood, roof and chimney. p = the middle of its floor on the ground, yaw = which way the door faces.
+// gAt gives the ground height so a stone base fills in under it on uneven ground.
+function cabin(mb, dmb, p, yaw, seed, R, gAt, cold) {
+  const r = k => R(k, seed), C = h => hex(h);
+  const W = 7 + r(1) * 4, D = 6 + r(2) * 3, Hw = 3.2 + r(3) * 0.8, pitch = 0.5 + r(4) * 0.35, logH = 0.42 + r(5) * 0.12;
+  const woods = ['#7a4e30', '#8a5a36', '#6a4428', '#9a6a40', '#5e3f2a', '#84603e'], roofs = ['#4a3a34', '#6a3a2e', '#3e4a4e', '#5a5040', '#7a4a32', '#4a4038'];
+  const wood = C(woods[Math.floor(r(6) * 6)]), roof = C(roofs[Math.floor(r(7) * 6)]), stone = C('#7c7a76'), glass = glowC(C('#ffd89a'));
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), wp = (x, z) => [p[0] + x * cy + z * sy, p[2] - x * sy + z * cy];
+  let lo = 1e9, hi = -1e9; for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2], [0, 0]]) { const [wx, wz] = wp(x, z), g = gAt(wx, wz); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+  const fy = hi + 0.4, M = M4.rotY(yaw), base = [p[0], fy, p[2]];
+  mb.push(base, M); dmb.push(base, M);
+  mb.box(-W / 2 - 0.4, lo - fy - 3, -D / 2 - 0.4, W / 2 + 0.4, 0, D / 2 + 0.4, [...stone.slice(0, 3), 0.991]); // stone base down into the rock
+  mb.box(-W / 2, 0, -D / 2, W / 2, 0.25, D / 2, shadeC(wood, 1.1)); // floor
+  // log walls, the door gap on the front (+z), a window on each side
+  const dw = 1.1, dh = 2.2, nL = Math.ceil(Hw / logH);
+  for (let i = 0; i < nL; i++) { const y0 = 0.25 + i * logH, y1 = Math.min(Hw, y0 + logH), sh = i % 2 ? 0.92 : 1.04, col = shadeC(wood, sh * (0.95 + r(20 + i) * 0.1)), ov = 0.35;
+    mb.box(-W / 2 - ov, y0, -D / 2, W / 2 + ov, y1, -D / 2 + 0.4, col); // back
+    if (y0 < dh) { mb.box(-W / 2 - ov, y0, D / 2 - 0.4, -dw, y1, D / 2, col); mb.box(dw, y0, D / 2 - 0.4, W / 2 + ov, y1, D / 2, col); } else mb.box(-W / 2 - ov, y0, D / 2 - 0.4, W / 2 + ov, y1, D / 2, col); // front
+    for (const sx of [-1, 1]) { const x0 = sx < 0 ? -W / 2 : W / 2 - 0.4; if (y0 > 1.1 && y0 < 2.2) { mb.box(x0, y0, -D / 2 - ov, x0 + 0.4, y1, -0.6, col); mb.box(x0, y0, 0.6, x0 + 0.4, y1, D / 2 + ov, col); } else mb.box(x0, y0, -D / 2 - ov, x0 + 0.4, y1, D / 2 + ov, col); } }
+  for (const sx of [-1, 1]) { const x = sx * (W / 2 + 0.02); dmb.quad([x, 1.15, -0.6], [x, 1.15, 0.6], [x, 2.15, 0.6], [x, 2.15, -0.6], glass); dmb.quad([x, 1.15, 0.6], [x, 1.15, -0.6], [x, 2.15, -0.6], [x, 2.15, 0.6], glass); }
+  dmb.box(-dw, 0.25, D / 2 - 0.1, dw, dh, D / 2 + 0.05, shadeC(wood, 0.6), true, true); // the door
+  // gable ends and the roof
+  const rh = (W / 2) * pitch, top = Hw + rh;
+  for (const z of [-D / 2, D / 2 - 0.4]) for (let i = 0; i < Math.ceil(rh / logH); i++) { const y0 = Hw + i * logH, w = (W / 2) * (1 - (i + 0.5) * logH / rh); if (w > 0.3) mb.box(-w, y0, z, w, y0 + logH, z + 0.4, shadeC(wood, i % 2 ? 0.92 : 1.02)); }
+  const ov = 0.8, sl = Math.hypot(W / 2 + ov, (W / 2 + ov) * pitch);
+  for (const sx of [-1, 1]) { mb.push([sx * (W / 4 + ov / 2), Hw + rh / 2 - ov * pitch / 2 + 0.25, 0], M4.rotZ(-sx * Math.atan(pitch))); mb.box(-sl / 2, -0.15, -D / 2 - ov, sl / 2, 0.15, D / 2 + ov, roof); if (cold) mb.box(-sl / 2 + 0.1, 0.15, -D / 2 - ov + 0.1, sl / 2 - 0.1, 0.45, D / 2 + ov - 0.1, C('#eef2f6')); mb.pop(); }
+  mb.box(-0.2, top - 0.1, -D / 2 - ov, 0.2, top + 0.2, D / 2 + ov, shadeC(roof, 0.8)); // ridge
+  const chx = (r(8) < 0.5 ? -1 : 1) * W * (0.2 + r(9) * 0.15), chz = (r(10) - 0.5) * D * 0.5;
+  mb.box(chx - 0.55, Hw - 1, chz - 0.55, chx + 0.55, top + 1.2 + r(11) * 1.2, chz + 0.55, [...shadeC(stone, 0.9).slice(0, 3), 0.991]); // chimney
+  // a step and a little porch light
+  mb.box(-dw - 0.4, -0.5, D / 2, dw + 0.4, 0.1, D / 2 + 1.2, shadeC(wood, 0.85));
+  dmb.ico(dw + 0.6, dh + 0.3, D / 2 + 0.25, 0.22, 0, () => glass);
+  mb.pop(); dmb.pop();
+  return { p: [p[0], fy, p[2]], top, light: [p[0], fy + Hw - 0.5, p[2]] };
 }
 
 // ---------- building them ----------
@@ -374,6 +437,7 @@ function buildLand(gl, st, T, I, idx) {
     s.signs.push({ p: [f3.x, f3.y + 12, f3.z], t: I.placeName });
     s.items.push({ id: s.key + ':top', type: 'relic', p: [hiF.x, hiF.y + 1.5, hiF.z] });
     s.lights.push({ p: [f3.x, f3.y + 8, f3.z], r: 40, c: [1, 0.85, 0.6] });
+    s.rad = Math.max(...fl.map(f => Math.hypot(f.x - cx, f.z - cz) + f.r)) + 40; // the isles reach far past the island's middle: count all of them, or they vanish when the middle is off screen
   } else if (I.kind === 'cloudspire' && I.shape) {
     // the spire's own shape, the cool place stuck on its side, elevators that keep clear of the rock, and its top
     const px = -dz, pz = dx, base = gAt(cx, cz) - 18, W = q => [cx + px * q[0] + dx * q[2], q[1], cz + pz * q[0] + dz * q[2]];
@@ -383,7 +447,7 @@ function buildLand(gl, st, T, I, idx) {
       let c = Math.floor((y + R(k >> 2, 92) * PR.bandH * 0.4) / PR.bandH) % 2 ? bandC : rockC; // layers, slightly wavy
       if (R(k, 93 + (i >> 3)) < 0.1) c = shadeC(c, 0.66); // dark cracks running down the rock
       else if (R(i * 7 + k, 94) < 0.05) c = mixC(c, hex('#d8dcc0'), 0.35); // lichen
-      if (y > I.H * 0.82 && (cold || PR.name === 'slate') && R(i + k * 3, 95) < 0.35) c = mixC(c, hex('#eef2f6'), 0.6); // snow dusting up high
+      if (y > I.H * 0.82 && cold && R(i + k * 3, 95) < 0.35) c = mixC(c, hex('#eef2f6'), 0.6); // snow dusting up high
       return shadeC(c, 0.82 + R(i * 7 + k, 77) * 0.14 + Math.min(0.1, (y - base) / I.H * 0.12));
     };
     const coreFn = (y, i, k, ny = 0) => ny > 0.35 && R(i * 13 + k, 91) < 0.6 ? shadeC(topC, 0.85) : shadeC(rockC, 0.5 + R(i * 7 + k, 78) * 0.12); // the rock deep in the cracks
@@ -417,22 +481,26 @@ function buildLand(gl, st, T, I, idx) {
     // the top: a flat crown where the shape needs one, the flag, the relic, its own summit thing
     const top = W([F.S.a, F.S.y, F.S.b]);
     if (F.S.crown) { mb.cyl(top[0], F.S.y - F.S.crown, top[2], F.S.r, F.S.r * 1.04, F.S.crown, 16, shadeC(rockC, 0.86)); mb.cyl(top[0], F.S.y - 0.6, top[2], F.S.r * 0.97, F.S.r * 0.97, 0.6, 16, capC); }
-    top[1] = F.S.y + 1.5;
+    // an uneven top with knolls and outcrops, and a cabin on it
+    const cabOff = Math.max(16, F.S.r * 0.5), cabP = [top[0] + px * cabOff - dx * 4, 0, top[2] + pz * cabOff - dz * 4];
+    const hAt = summitGround(mb, dmb, [top[0], F.S.y, top[2]], F.S.r * 0.98, idx * 31 + 7, { R, rock: rockC, top: topC, keep: [[top[0], 0, top[2], 6], [top[0] + dx * 10 + px * 6, 0, top[2] + dz * 10 + pz * 6, 5], [cabP[0], 0, cabP[2], 8], [top[0] - px * 5, 0, top[2] - pz * 5, 3], [top[0] - px * Math.min(24, F.S.r * 0.45), 0, top[2] - pz * Math.min(24, F.S.r * 0.45), 8]] });
+    const cab = cabin(mb, dmb, cabP, Math.atan2(-px, -pz), idx * 13 + 5, R, hAt, cold); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] });
+    top[1] = hAt(top[0], top[2]) + 1.5;
     const hi = Math.max(...ringsOf.flat().map(g => g.c[1]), F.S.y) + 40, up = W([ca + WW / 2 - 5, deckY, cb + rIn + LW - 7]), dn = W([ca - WW / 2 + 5, deckY, cb + rIn + LW - 7]);
     pad(up, 0, 'Up to the top'); pad(dn, 0, 'Back down');
     const cu = col(deckY + 2, WW / 2 - 5), cd = col(deckY + 3, -WW / 2 + 5);
     lift(up, [[up[0], deckY + 2, up[2]], cu, [cu[0], hi, cu[2]], [top[0], hi, top[2]], top]);
     const out2 = W([ca - 9, 0, bOut + 4]); out2[1] = gAt(out2[0], out2[2]) + 1.5;
     lift(dn, [[dn[0], deckY + 3, dn[2]], cd, [out2[0], deckY + 3, out2[2]], out2]);
-    const tp = [top[0] + dx * 10 + px * 6, F.S.y + 0.3, top[2] + dz * 10 + pz * 6];
+    const tp = [top[0] + dx * 10 + px * 6, 0, top[2] + dz * 10 + pz * 6]; tp[1] = hAt(tp[0], tp[2]) + 0.3;
     pad(tp, 0, 'Back down to ' + I.placeName);
     lift(tp, [[tp[0], tp[1] + 3, tp[2]], [tp[0], hi, tp[2]], [cu[0], hi, cu[2]], [cu[0], deckY + 6, cu[2]], [mid[0], deckY + 6, mid[2]], [mid[0], deckY + 1.5, mid[2]]]);
-    const fp = [top[0] - px * 5, F.S.y, top[2] - pz * 5];
+    const fp = [top[0] - px * 5, 0, top[2] - pz * 5]; fp[1] = hAt(fp[0], fp[2]);
     mb.cyl(fp[0], fp[1] - 0.5, fp[2], 0.3, 0.24, 14, 6, C('#d8d8d0'));
     dmb.quad([fp[0], fp[1] + 13.4, fp[2]], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0], fp[1] + 9.6, fp[2]], C('#ff4a4a'));
     dmb.quad([fp[0], fp[1] + 9.6, fp[2]], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0], fp[1] + 13.4, fp[2]], C('#d83a3a'));
     s.signs.push({ p: [fp[0], fp[1] + 15, fp[2]], t: 'Top of ' + I.name });
-    const sq = [top[0] - px * Math.min(24, F.S.r * 0.45), F.S.y, top[2] - pz * Math.min(24, F.S.r * 0.45)]; summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
+    const sq = [top[0] - px * Math.min(24, F.S.r * 0.45), 0, top[2] - pz * Math.min(24, F.S.r * 0.45)]; sq[1] = hAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
     s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: [pb[0] - px * 5, pb[1] + 2, pb[2] - pz * 5] });
     s.signs.push({ p: [mid[0], deckY + 12, mid[2]], t: I.placeName });
@@ -473,6 +541,7 @@ function buildLand(gl, st, T, I, idx) {
     dmb.quad([fp[0], fp[1] + 9.6, fp[2]], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0], fp[1] + 13.4, fp[2]], C('#d83a3a'));
     s.signs.push({ p: [fp[0], fp[1] + 15, fp[2]], t: 'Top of ' + I.name });
     // every top has its own thing on it
+    { const cp = I.kind === 'volcano' ? sideOff(along(topR + 30, 0), 20) : sideOff(top, 22); const cab = cabin(mb, dmb, cp, Math.atan2(cp[0] - cx, cp[2] - cz) + (I.kind === 'volcano' ? 0 : Math.PI), idx * 13 + 5, R, gAt, LAND_GROUP[T.theme] === 'cold'); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] }); } // a cabin up top
     const sq = sideOff(top, -24); sq[1] = gAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
     s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: sideOff([pb[0], pb[1] + 2, pb[2]], 5) });
