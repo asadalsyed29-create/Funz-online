@@ -185,8 +185,8 @@ function shipExterior(gl, id) {
       if (cx > D.xb - 1 && cy > D.f + 0.8 && cy < D.f + D.h + 0.4 && Math.abs(cz) < D.W(D.xb) + 1.5) col = SHC.glass;
       if (k === 3 && j % 4 === 0) col = glowC(c3);
       const n = (p, kk) => { const [r0, y0] = P[Math.max(0, kk - 1)], [r1, y1] = P[Math.min(P.length - 1, kk + 1)]; let nr = y1 - y0, ny = -(r1 - r0); const l = Math.hypot(nr, ny) || 1, rr = Math.hypot(p[0], p[2]) || 1; return [p[0] / rr * nr / l, ny / l, p[2] / rr * nr / l]; };
-      const i0 = mb.vert(A, n(A, k), col), i1 = mb.vert(B, n(B, k), col), i2 = mb.vert(C, n(C, k + 1), col), i3 = mb.vert(Dd, n(Dd, k + 1), col); mb.i.push(i0, i2, i1, i0, i3, i2);
-      tris.push([A, C, B], [A, Dd, C]);
+      const i0 = mb.vert(A, n(A, k), col), i1 = mb.vert(B, n(B, k), col), i2 = mb.vert(C, n(C, k + 1), col), i3 = mb.vert(Dd, n(Dd, k + 1), col); mb.i.push(i0, i1, i2, i0, i2, i3);
+      tris.push([A, B, C], [A, C, Dd]);
     }
     for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832; lm.sph([Math.cos(a) * D.R * 0.995, 0, Math.sin(a) * D.R * 0.995], D.L * 0.006 + 0.08, 8, glowC(j % 3 ? c3 : [1, 1, 1, 1]), 0); }
     pm.cyl(0, D.top - 0.1, 0, D.R * 0.08, D.R * 0.05, D.L * 0.04, 12, SHC.steel); pm.sph([0, D.top + D.L * 0.04, 0], D.L * 0.012, 8, glowC(hex('#ff4a4a')), 0);
@@ -389,7 +389,8 @@ function shipInterior(gl, id) {
   // window frames and sills, and the strip lights along the walls
   for (const w of D.windows) { const sd = w.sd, za = sd * D.W(w.x0), zb = sd * D.W(w.x1), zi = sd * -0.12;
     dm.box(w.x0 - 0.08, w.y0 - 0.12, Math.min(za, za + zi), w.x1 + 0.08, w.y0, Math.max(za, za + zi), ribC); dm.box(w.x0 - 0.08, w.y1, Math.min(za, za + zi), w.x1 + 0.08, w.y1 + 0.1, Math.max(za, za + zi), ribC);
-    for (const x of [w.x0, w.x1]) { const z = sd * D.W(x); dm.box(x - 0.08, w.y0, Math.min(z, z + zi), x + 0.08, w.y1, Math.max(z, z + zi), ribC); } }
+    for (const x of [w.x0, w.x1]) { const z = sd * D.W(x); dm.box(x - 0.08, w.y0, Math.min(z, z + zi), x + 0.08, w.y1, Math.max(z, z + zi), ribC); }
+    col.quad([w.x0, w.y0, za], [w.x1, w.y0, zb], [w.x1, w.y1, zb], [w.x0, w.y1, za], ribC, false); } // you can't climb out of a window
   // ribs every couple of metres, a lit strip up high, and ceiling light panels
   for (let x = D.xa + 1.2; x < D.xb - 0.5; x += Math.max(2, Math.min(3.2, D.h * 0.8))) {
     if (Math.abs(x - door.x) < door.w + 0.3) continue; const w = D.W(x);

@@ -1702,7 +1702,7 @@
     Sound.play('boost'); showToast('Here comes your ship!', 1500);
   }
   function unbuckle() {}
-  function updShipBtns() { const R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !Flight.flying); $('decoBtn').classList.toggle('hidden', !Flight.inside); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit')); $('beamBtn').classList.toggle('hidden', !Flight.canBeam); const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Flight.flying || (G.ship && G.ship.st === 'fly') || G.me.fly))); }
+  function updShipBtns() { const R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !Flight.flying); $('decoBtn').classList.toggle('hidden', !Flight.inside); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit' && !Flight.inside && !Flight.flying)); $('beamBtn').classList.toggle('hidden', !Flight.canBeam); const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Flight.flying || (G.ship && G.ship.st === 'fly') || G.me.fly))); }
   function leaveShip() {
     const S = G.ship, b = G.body, game = G.game; if (!S) return;
     const was = S.st; S.st = 'away'; S.t = 0; G.me.ship = false; game.fpv = null;
