@@ -45,7 +45,7 @@ const MOODS_PB = {
 const PB_TRACK = { meadow: 'day', plaza: 'day', beach: 'day', mountain: 'day', desert: 'day', forest: 'forest', swamp: 'forest', snow: 'cold', ocean: 'cold',
   night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky', orbit: 'orbit', rift: 'rift' };
 // ship and space sounds, recorded files in audio/sfx/ (made by tools/sfx.py)
-const SFX_FILES = ['shipArrive', 'shipLand', 'shipTakeoff', 'rampOpen', 'rampClose', 'seat', 'reentry', 'warp', 'spaceEnter', 'tether', 'engine'];
+const SFX_FILES = ['shipArrive', 'shipLand', 'shipTakeoff', 'rampOpen', 'rampClose', 'seat', 'reentry', 'warp', 'spaceEnter', 'tether', 'beamUp', 'beamDown', 'engine'];
 const Sound = {
   ctx: null, on: true, music: 0.6, sfx: 0.8, mood: 'meadow', want: 'meadow', bar: 0, step: 0, next: 0, timer: null,
   start() {
