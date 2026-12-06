@@ -766,9 +766,9 @@ function buildPlace(mb, dmb, kind, L, W, s, R, onCliff) {
 // where Tobin's balloon hangs: just off an island's edge, tied with a short rope to a post at the rim
 function balloonSpot(mb, rim, cx, cz, a, C) {
   let e = rim[0], bd = 9; for (const q of rim) { const d = Math.abs(((Math.atan2(q[2] - cz, q[0] - cx) - a) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (d < bd) { bd = d; e = q; } }
-  const dx = e[0] - cx, dz = e[2] - cz, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, an = [cx + dx * 0.95 - uz * 2.5, e[1], cz + dz * 0.95 + ux * 2.5];
+  const dx = e[0] - cx, dz = e[2] - cz, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, an = [cx + dx * 1.01 - uz * 2.5, e[1] - 0.3, cz + dz * 1.01 + ux * 2.5]; // the rim ring is at 0.97 of the isle, its lip at about 1.02
   mb.cyl(an[0], an[1] - 0.3, an[2], 0.35, 0.3, 1.9, 8, C('#6a4a32')); mb.cyl(an[0], an[1] + 1.4, an[2], 0.42, 0.42, 0.25, 8, C('#4a3424'));
-  const p = [e[0] + ux * 5.5, e[1] + 2.4, e[2] + uz * 5.5];
+  const p = [cx + dx * 1.06 + ux * 4, e[1] + 2.4, cz + dz * 1.06 + uz * 4];
   return { p, anchor: [an[0], an[1] + 1.5, an[2]], yaw: Math.atan2(cx - p[0], cz - p[2]) };
 }
 function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
