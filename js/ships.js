@@ -370,7 +370,7 @@ function shipInterior(gl, id) {
   const X = D.ws.map(w => w[0]), door = D.door, inWin = (x, sd) => D.windows.find(w => w.sd === sd && x >= w.x0 - 0.01 && x <= w.x1 + 0.01);
   // floor, ceiling, and the two side walls (with window holes and the doorway)
   const xs = new Set(X.map(v => +v.toFixed(3))); for (const w of D.windows) { xs.add(+w.x0.toFixed(3)); xs.add(+w.x1.toFixed(3)); } xs.add(+(door.x - door.w).toFixed(3)); xs.add(+(door.x + door.w).toFixed(3));
-  const XX = [...xs].filter(x => x >= D.xa - 1e-6 && x <= D.xb + 1e-6).sort((a, b) => a - b);
+  const XX = [...xs].filter(x => x >= D.xa - 0.01 && x <= D.xb + 0.01).sort((a, b) => a - b);
   for (let i = 0; i < XX.length - 1; i++) {
     const xa = XX[i], xb = XX[i + 1], wa = D.W(xa), wb = D.W(xb), xm = (xa + xb) / 2;
     fm.quad([xa, f, -wa], [xa, f, wa], [xb, f, wb], [xb, f, -wb], floorC); col.quad([xa, f, -wa], [xa, f, wa], [xb, f, wb], [xb, f, -wb], floorC, false);
