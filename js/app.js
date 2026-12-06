@@ -712,7 +712,7 @@
     game.onTouch = () => { prog.add('touched'); questCheck(); };
     if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
-    const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn5', null)) || defaultSpawn();
+    const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
     const body = game.newBody([spawn[0] + (Math.random() - .5), spawn[1] + 1, spawn[2] + (Math.random() - .5)]);
     G = {
       role: null, myId: null, players: new Map(), mgBots: new Map(), B, game, circ, body,
@@ -1822,8 +1822,6 @@
       G.asked = it.id; setTimeout(() => { if (G && G.asked === it.id) G.asked = null; }, 800);
       if (G.role === 'guest') Net.toKeeper({ t: 'take', id: it.id, type: it.type }); else tryTake(G.me, it.id, it.type);
     }
-    // parkour checkpoints
-    if (!game.region) for (const cp of game.landmarks[1].checkpoints) if (Math.hypot(b.p[0] - cp[0], b.p[1] - cp[1], b.p[2] - cp[2]) < 2 && G.lastSpawnPad !== cp.join()) { G.lastSpawnPad = cp.join(); G.spawn = [...cp]; store.set('spawn5', JSON.stringify(G.spawn)); showToast('Checkpoint! You\'ll respawn here', 1500); }
     // storm chase
     if (!game.region) { const cp = CHASE_START, gy = game.T.ground(cp[0], cp[2]);
       if (!G.chase && !G.race && now > (G.chaseCool || 0) && Math.hypot(b.p[0] - cp[0], b.p[2] - cp[2]) < 1.8 && Math.abs(b.p[1] - gy) < 2.5) startChase(now); }
@@ -1878,7 +1876,7 @@
     else if (kind === 'ouch') { showToast(arg || 'Ouch!', 1800); Sound.play('tp'); }
     else if (kind === 'spawn') {
       const k = arg.join(','); if (G.lastSpawnPad === k) return; G.lastSpawnPad = k;
-      G.spawn = [arg[0] + 0.5, arg[1] + 1.5, arg[2] + 0.5]; if (!G.region) store.set('spawn5', JSON.stringify(G.spawn)); showToast('Spawn point set!', 1500);
+      G.spawn = [arg[0] + 0.5, arg[1] + 1.5, arg[2] + 0.5]; if (!G.region) store.set('spawn6', JSON.stringify(G.spawn)); showToast('Spawn point set!', 1500);
     }
   }
 
