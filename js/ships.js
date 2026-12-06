@@ -103,7 +103,10 @@ function shipDesign(id) {
   D.Wmax = Math.max(1.6, Math.min(S.space ? 44 : 16, L * 0.06));
   D.Wc = x => Math.min(D.Wmax, D.halfW(x, D.f + 0.05) - 0.3, D.halfW(x, D.f + D.h) - 0.3);
   const step = Math.max(0.4, L / 200); let xa = null, xb = null;
-  for (let x = Math.max(D.engFront + 0.6, D.x0 + 0.5); x < D.x1; x += step) { const ok = D.Wc(x) >= 1.35; if (ok && xa === null) xa = x; if (ok) xb = x; else if (xa !== null && x > D.x0 + L * 0.5) break; }
+  // the inside runs along the longest stretch where the hull is wide enough to walk in
+  for (let tries = 0; tries < 8; tries++) { if (tries) D.h = Math.max(2.2, D.h - 0.1); for (const need of [1.35, 1.15]) { let a = null, best = 0;
+    for (let x = Math.max(D.engFront + 0.6, D.x0 + 0.5); x < D.x1 + step; x += step) { const ok = x < D.x1 && D.Wc(x) >= need; if (ok && a === null) a = x; if (!ok && a !== null) { if (x - step - a > best) { best = x - step - a; xa = a; xb = x - step; } a = null; } }
+    if (best >= Math.min(8, L * 0.4)) { tries = 99; break; } } }
   D.xa = xa === null ? -2 : xa; D.xb = xb === null ? 2 : xb;
   D.ws = []; for (let x = D.xa; x < D.xb; x += step) D.ws.push([x, Math.max(1.3, D.Wc(x))]); D.ws.push([D.xb, Math.max(1.3, D.Wc(D.xb))]);
   D.W = x => { const A = D.ws; if (x <= A[0][0]) return A[0][1]; for (let i = 0; i < A.length - 1; i++) if (x <= A[i + 1][0]) { const k = (x - A[i][0]) / (A[i + 1][0] - A[i][0] || 1); return A[i][1] + (A[i + 1][1] - A[i][1]) * k; } return A[A.length - 1][1]; };
@@ -112,8 +115,8 @@ function shipDesign(id) {
   const len = D.xb - D.xa, tot = ROOMS.reduce((a, r) => a + r[1], 0); let x = D.xa;
   D.rooms = ROOMS.map(([type, w]) => { const r = { type, x0: x, x1: x + len * w / tot }; x = r.x1; return r; });
   const entry = D.rooms.find(r => r.type === 'cargo' || r.type === 'hangar' || r.type === 'cabin' || r.type === 'lounge') || D.rooms[0]; entry.entry = true;
-  D.door = { x: Math.max(entry.x0 + 1.6, Math.min(entry.x1 - 1.6, entry.type === 'hangar' || entry.type === 'cargo' ? entry.x1 - Math.min(6, (entry.x1 - entry.x0) * 0.3) : (entry.x0 + entry.x1) / 2)), w: 1.05, h: Math.min(2.6, D.h - 0.25) };
-  D.door.z = -D.W(D.door.x); D.door.hz = -Math.max(D.halfW(D.door.x, D.f + 0.1), D.halfW(D.door.x, D.f + D.door.h)) - 0.05;
+  D.door = { x: SHIP_DOOR_X.has(id) ? SHIP_DOOR_X.get(id) : Math.max(entry.x0 + 1.6, Math.min(entry.x1 - 1.6, entry.type === 'hangar' || entry.type === 'cargo' ? entry.x1 - Math.min(6, (entry.x1 - entry.x0) * 0.3) : (entry.x0 + entry.x1) / 2)), w: 1.05, h: Math.min(2.6, D.h - 0.25) };
+  D.door.z = -D.W(D.door.x); { let m = 0; for (let k = 0; k <= 8; k++) m = Math.max(m, D.halfW(D.door.x, D.f + 0.1 + (D.door.h - 0.1) * k / 8)); D.door.hz = -m - 0.05; } // out at the widest point, so the hull never bulges past the ramp
   const ck = D.rooms[D.rooms.length - 1]; D.seat = [Math.max(ck.x0 + 1, D.xb - Math.min(2.6, (ck.x1 - ck.x0) * 0.45)), D.f, 0];
   // landing legs: the hull bottom stands this high off the ground; the ramp reaches down from the door
   D.ramp = D.door.h + 0.35; D.sill = D.f - D.bottom; D.legH = Math.max(0.7, Math.min(3 + L * 0.01, D.ramp * 0.5 - D.sill));
@@ -125,7 +128,47 @@ function shipDesign(id) {
   // lights inside, where you can sit, and the box you count as "inside"
   D.lights = D.rooms.map(r => ({ p: [(r.x0 + r.x1) / 2, D.f + D.h - 0.6, 0], r: Math.max(9, (r.x1 - r.x0) * 0.9 + D.Wmax), c: r.type === 'reactor' || r.type === 'engine' ? [1, 0.62, 0.32] : r.type === 'cockpit' || r.type === 'bridge' ? [0.55, 0.85, 1] : r.type === 'garden' ? [0.85, 1, 0.7] : [1, 0.93, 0.82] }));
   SHIP_DESIGNS.set(id, D);
+  // wings, engines and pods must not stand in front of the door: if they do, move the door along the hull to a clear spot
+  if (!SHIP_DOOR_X.has(id)) {
+    SHIP_DOOR_X.set(id, D.door.x);
+    // (and not where a wall between two rooms would stand in the doorway)
+    const X = shipExterior({ mesh: () => null }, id), roomOk = x => D.rooms.every((r, k) => !k || Math.abs(r.x0 - x) >= D.door.w + 0.65), clearAt = x => roomOk(x) && shipDoorClear(D, X.tris, x);
+    if (!clearAt(D.door.x)) {
+      const c = []; for (let x = D.xa + 1.6; x <= D.xb - 1.6; x += 0.25) if (Math.abs(x - D.seat[0]) > 2.4) c.push(x);
+      c.sort((a, b) => Math.abs(a - D.door.x) - Math.abs(b - D.door.x)); let x = c.find(clearAt), cut = false;
+      if (x === undefined) { cut = true; x = roomOk(D.door.x) ? D.door.x : c.find(roomOk); } // wings all along the side: cut a gap in them in front of the door
+      if (x !== undefined && x !== D.door.x) { SHIP_DOOR_X.set(id, x); if (cut) SHIP_DOOR_CUT.add(id); SHIP_DESIGNS.delete(id); return shipDesign(id); }
+      if (cut) SHIP_DOOR_CUT.add(id);
+    }
+  }
+  D.doorCut = SHIP_DOOR_CUT.has(id);
   return D;
+}
+const SHIP_DOOR_X = new Map(), SHIP_DOOR_CUT = new Set();
+function shipNoFlat(tris) {
+  let n = 0; for (const t of tris) { const [a, b, c] = t, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > 1e-7) tris[n++] = t; }
+  tris.length = n;
+}
+// nothing of the outside (wings, engines, pods) in the way of a door at x, its ramp, or the space you roll through
+function shipDoorClear(D, tris, x) { const hit = shipDoorHit(D, x); for (const t of tris) if (hit(t)) return false; return true; }
+// does a triangle (outside the hull) stand in the way of a door at x?
+function shipDoorHit(D, x) {
+  const w = D.door.w + 0.35, f = D.f, top = f + D.door.h + 0.2, far0 = (() => { let m = 0; for (let k = 0; k <= 8; k++) m = Math.max(m, D.halfW(x, f + 0.1 + (D.door.h - 0.1) * k / 8)); return m; })(), hz = -far0 - 0.05, far = hz - D.ramp - 5;
+  const onHull = p => Math.abs(p[2]) <= D.halfW(p[0], p[1]) + 0.15;
+  const inBox = p => Math.abs(p[0] - x) < w && p[2] < hz - 0.25 && p[2] > far && p[1] < top && p[1] > f - 0.4 - (hz - p[2]) * 0.5;
+  return t => { if (onHull(t[0]) && onHull(t[1]) && onHull(t[2])) return false;
+    if (Math.max(t[0][2], t[1][2], t[2][2]) < far || Math.min(t[0][2], t[1][2], t[2][2]) > hz) return false;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4 - i; j++) { const u = i / 4, v = j / 4, k = 1 - u - v; if (inBox([0, 1, 2].map(n => t[0][n] * u + t[1][n] * v + t[2][n] * k))) return true; }
+    return false; };
+}
+// take out the triangles in front of the door from a mesh being built (and its collision list)
+function shipDoorCut(D, mbs, tris) {
+  const hit = shipDoorHit(D, D.door.x);
+  for (const mb of mbs) { const V = mb.v, I = mb.i, keep = [], P = k => [V[k * 10], V[k * 10 + 1], V[k * 10 + 2]];
+    for (let a = 0; a < I.length; a += 3) if (!hit([P(I[a]), P(I[a + 1]), P(I[a + 2])])) keep.push(I[a], I[a + 1], I[a + 2]);
+    mb.i = keep; }
+  let n = 0; for (const t of tris) if (!hit(t)) tris[n++] = t; tris.length = n;
 }
 
 // ---------- building blocks ----------
@@ -180,7 +223,8 @@ function shipExterior(gl, id) {
     const ring = (k, a) => { const [r, y] = P[k]; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
     for (let k = 0; k < P.length - 1; k++) for (let j = 0; j < NS; j++) {
       const a0 = j / NS * 6.2832, a1 = (j + 1) / NS * 6.2832, A = ring(k, a0), B = ring(k, a1), C = ring(k + 1, a1), Dd = ring(k + 1, a0);
-      const cx = (A[0] + C[0]) / 2, cy = (A[1] + C[1]) / 2, cz = (A[2] + C[2]) / 2; if (inDoor(cx, cy, cz)) continue;
+      const cx = (A[0] + C[0]) / 2, cy = (A[1] + C[1]) / 2, cz = (A[2] + C[2]) / 2, ylo = Math.min(A[1], C[1]), yhi = Math.max(A[1], C[1]);
+      if (inDoor(cx, cy, cz) || (cz < 0 && Math.min(A[0], B[0], C[0], Dd[0]) < door.x + door.w && Math.max(A[0], B[0], C[0], Dd[0]) > door.x - door.w && yhi > D.f + 0.3 && ylo < D.f + door.h)) continue; // the rim's big faces too
       let col = k === 0 ? belly : k === 1 ? mixC(c1, belly, 0.4) : k === 3 ? c2 : c1;
       if (cx > D.xb - 1 && cy > D.f + 0.8 && cy < D.f + D.h + 0.4 && Math.abs(cz) < D.W(D.xb) + 1.5) col = SHC.glass;
       if (k === 3 && j % 4 === 0) col = glowC(c3);
@@ -300,6 +344,8 @@ function shipExterior(gl, id) {
     for (const [x, zz] of pts) { const z = S.shape === 'saucer' ? zz : zz * D.at(x).w, y0 = S.shape === 'saucer' ? D.bottom + 0.3 : D.at(x).yc - D.at(x).hB * 0.85, yb = D.bottom - D.legH, r = Math.max(0.15, L * 0.006);
       lg.cyl(x, yb + 0.3, z, r * 1.3, r * 1.3, y0 - yb, 8, SHC.steel); lg.cyl(x, yb + 0.25, z, r * 0.8, r * 0.8, Math.min(1, (y0 - yb) * 0.5), 8, SHC.metal);
       lg.cyl(x, yb, z, r * 3.2, r * 2.8, 0.3, 12, SHC.dark); lg.box(x - r * 2, (y0 + yb) / 2, z - r * 0.3, x + r * 2, (y0 + yb) / 2 + r, z + r * 0.3, SHC.warn); } }
+  if (D.doorCut) shipDoorCut(D, [pm, gm, lm], tris);
+  shipNoFlat(tris); // the saucer's middle point makes zero-size triangles, which break rolling
   return { body: mb.build(gl), parts: pm.build(gl), glass: cm.build(gl), glow: gm.build(gl), lights: lm.build(gl), legs: lg.build(gl), ramp: shipRampMesh(gl, D, S), tris, D };
 }
 // the ramp door: hinge at the bottom of the doorway, built lying flat outward (-z); the game turns it up (closed) or down (open)
@@ -377,8 +423,8 @@ function shipInterior(gl, id) {
     wm.quad([xa, f + H, -wa], [xb, f + H, -wb], [xb, f + H, wb], [xa, f + H, wa], ceilC); col.tri([xa, f + H, -wa], [xb, f + H, -wb], [xb, f + H, wb], ceilC); col.tri([xa, f + H, -wa], [xb, f + H, wb], [xa, f + H, wa], ceilC);
     for (const sd of [-1, 1]) {
       const za = sd * wa, zb = sd * wb, Q = (y0, y1, c) => { if (sd > 0) wm.quad([xa, y0, za], [xa, y1, za], [xb, y1, zb], [xb, y0, zb], c); else wm.quad([xa, y0, za], [xb, y0, zb], [xb, y1, zb], [xa, y1, za], c); };
-      col.quad([xa, f, za], [xa, f + H, za], [xb, f + H, zb], [xb, f, zb], wallC, false);
       const isDoor = sd < 0 && xm > door.x - door.w && xm < door.x + door.w, w = inWin(xm, sd);
+      col.quad([xa, isDoor ? f + door.h : f, za], [xa, f + H, za], [xb, f + H, zb], [xb, isDoor ? f + door.h : f, zb], wallC, false); // solid, except the doorway
       if (isDoor) { Q(f + door.h, f + H, wallC); continue; }
       if (w) { Q(f, w.y0, wallC); Q(w.y1, f + H, wallC); continue; }
       Q(f, f + 0.12, shadeC(ribC, 0.7)); Q(f + 0.12, f + H, wallC);
@@ -435,7 +481,7 @@ function shipInterior(gl, id) {
       dm.box(x0 + 0.3, f + 1.4, -W + 0.01, x0 + 0.9, f + 1.9, -W + 0.12, hex('#e8e8e8')); dm.box(x0 + 0.55, f + 1.55, -W + 0.12, x0 + 0.65, f + 1.75, -W + 0.13, hex('#e83a3a'), true, true);
     } else if (t === 'lounge' || t === 'observe') {
       const sofaZ = W - 0.55; along(4, x => { if (x + 1.6 > x1) return; solid(m => { m.push([x, f, sofaZ]); DECOR.sofa.f(m, h => hex(h)); m.pop(); }); if (free(x, -sofaZ, 1)) { dm.push([x, f, -W + 0.6], M4.rotY(Math.PI)); DECOR.sofa.f(dm, h => hex(t === 'observe' ? '#5a4a3a' : h)); dm.pop(); col.box(x - 1.5, f, -W, x + 1.5, f + 1, -W + 1.1, c1); } dm.push([x, f, 0]); DECOR.rug.f(dm, h => hex(h)); dm.pop(); });
-      if (t === 'lounge' && rl > 5) { const x = x0 + rl / 2; solid(m => { m.push([x, f, sofaZ - 1.6]); DECOR.table.f(m, h => hex(h)); m.pop(); }); if (W > 2.6) { dm.push([x0 + 0.13, f, -W * 0.55], M4.rotY(-Math.PI / 2)); DECOR.screen.f(dm, h => hex(h)); dm.pop(); } }
+      if (t === 'lounge' && rl > 5 && free(x0 + rl / 2, sofaZ - 1.6, 0.9)) { const x = x0 + rl / 2; solid(m => { m.push([x, f, sofaZ - 1.6]); DECOR.table.f(m, h => hex(h)); m.pop(); }); if (W > 2.6) { dm.push([x0 + 0.13, f, -W * 0.55], M4.rotY(-Math.PI / 2)); DECOR.screen.f(dm, h => hex(h)); dm.pop(); } }
       if (t === 'observe') along(6, x => { solid(m => { m.push([x, f, 0]); DECOR.plant.f(m, h => hex(h)); m.pop(); }); });
     } else if (t === 'bunks') {
       const bunk = (x, sd) => { const z0 = sd * W, z1 = sd * (W - 1.1), zl = Math.min(z0, z1), zh = Math.max(z0, z1);
@@ -479,6 +525,7 @@ function shipInterior(gl, id) {
   for (const [k, x, z, r] of cabinDecor(id)) { const d = DECOR[k], cx = Math.max(D.xa + 0.5, Math.min(D.xb - 0.5, x)), w = D.W(cx) - 0.4, cz = Math.max(-w, Math.min(w, z));
     dm.push([cx, f, cz], M4.rotY(r || 0)); d.f(dm, h => hex(h)); dm.pop();
     if (DECOR_SOLID(k)) { col.push([cx, f, cz], M4.rotY(r || 0)); col.box(-d.b[0], 0, -d.b[1], d.b[0], d.b[2], d.b[1], SHC.dark); col.pop(); } }
+  shipNoFlat(col.tris);
   return { floor: fm.build(gl), walls: wm.build(gl), deco: dm.build(gl), glow: gm.build(gl), tris: col.tris, D };
 }
 // the little shuttle parked in a mothership's hangar

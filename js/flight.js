@@ -41,6 +41,17 @@ const Flight = (() => {
     for (const t of I.tris) out.push([toW(s, t[0]), toW(s, t[1]), toW(s, t[2])]);
     s.grid = new TriGrid(); s.grid.add(out, { k: 'ship' }); s.gridAt = [...s.p];
   }
+  // how far down and how long the ramp must be to reach the ground outside the door (hills fall away)
+  function rampFit(s, space) {
+    const D = s.D, h = toW(s, [D.door.x, D.f, D.door.hz]), out = [Math.sin(s.hd), -Math.cos(s.hd)]; // local -z, out of the door
+    // first try a ramp that needs no extra length (steeper, up to about 30 degrees), then the gentlest one that reaches
+    if (!space) for (const pick of [1, 0]) for (const a of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) { const lim = a === 0.8 ? 34 : 6 + a * 20;
+      const dy = Math.sin(a), dh = Math.cos(a);
+      for (let l = 0.5; l <= lim; l += 0.5) { const x = h[0] + out[0] * dh * l, z = h[2] + out[1] * dh * l, y = h[1] - dy * l;
+        if (y <= groundAt(x, z) + 0.05) { if (!pick || (l <= D.ramp + 0.3 && a <= 0.55)) { s.extFit = Math.max(0, Math.ceil(l - D.ramp)); s.rampOpen = -a; return; } break; } }
+    }
+    s.extFit = 0; s.rampOpen = -0.04; // in the air (or nothing below): it lies flat like a little deck
+  }
   // the ramp as two triangles (it moves, so it's made fresh each frame)
   function rampTris(s) {
     const D = shipDesign(s.id), w = D.door.w + 0.18, L2 = D.ramp + (s.ext || 0), a = s.ramp, dy = Math.sin(a), dz = -Math.cos(a), h = [D.door.x, D.f + 0.02, D.door.hz - 0.15];
@@ -53,10 +64,18 @@ const Flight = (() => {
     const g = game(); if (!g || !SHIPS[id]) return;
     if (SHIPS[id].space && !inOrbit()) { beamUp(id); return; }
     if (S) { if (S.id === id && S.st !== 'away') { A.showToast('Your ' + SHIPS[id].name + ' is already here', 1500); return; } sendAway(true); }
-    const D = shipDesign(id), b = G().body, f = g.forward(), hd = Math.atan2(-f[0], f[1]);
-    const side = D.halfW(D.door.x, D.f) + D.ramp + 7, c = Math.cos(hd), n = Math.sin(hd);
-    // the door (local x = door.x) lines up with you; the ship stands side-on in front of you
-    const p = [b.p[0] + f[0] * side - c * D.door.x, 0, b.p[2] + f[1] * side - n * D.door.x];
+    const D = shipDesign(id), b = G().body, f0 = g.forward(), side0 = D.halfW(D.door.x, D.f) + D.ramp + 7;
+    // the door (local x = door.x) lines up with you; the ship stands side-on in front of you,
+    // on the flattest ground nearby (on a hillside one end would hang high in the air)
+    const place = (da, side) => { const f = [f0[0] * Math.cos(da) - f0[1] * Math.sin(da), f0[0] * Math.sin(da) + f0[1] * Math.cos(da)], hd = Math.atan2(-f[0], f[1]), c = Math.cos(hd), n = Math.sin(hd);
+      return { hd, c, n, p: [b.p[0] + f[0] * side - c * D.door.x, 0, b.p[2] + f[1] * side - n * D.door.x] }; };
+    let best = place(0, side0);
+    if (!inOrbit()) { let bs = 1e9; const L = D.L * 0.45;
+      for (const side of [side0, side0 + 8, side0 + 20]) for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+        const P = place(da, side), s0 = { id, hd: P.hd, p: P.p }; let lo = 1e9, hi = -1e9;
+        for (const q of [[0, 0, 0], [L, 0, 0], [-L, 0, 0], [L * 0.5, 0, D.Wmax], [-L * 0.5, 0, -D.Wmax], [D.door.x, 0, D.door.hz - D.ramp], [0, 0, D.Wmax]]) { const w = toW(s0, q), y = groundAt(w[0], w[2]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        const sc = (hi - lo) + Math.abs(da) * 0.6 + (side - side0) * 0.12; if (sc < bs) { bs = sc; best = P; } } }
+    const { hd, c, n, p } = best;
     S = { id, st: 'arrive', t: 0, hd, p, v: [0, 0, 0], legs: 0, ramp: Math.PI / 2, ext: 0, thr: 0.7, pitch: 0, roll: 0, ver: 0, cruise: 0, armed: true };
     const gy = inOrbit() ? b.p[1] - D.f + 1 : groundUnder(S) + D.rest;
     S.to = [p[0], gy, p[2]]; S.from = [p[0] - c * (D.L * 3 + 120), gy + 140 + D.L * 1.5, p[2] - n * (D.L * 3 + 120)]; S.p = [...S.from];
@@ -228,12 +247,13 @@ const Flight = (() => {
     else if (S.st === 'away') { S.ramp += (Math.PI / 2 - S.ramp) * Math.min(1, dt * 4); S.legs = Math.max(0, S.legs - dt); S.thr = 0.9; const k = 1 + D.L / 60; S.p[1] += dt * 30 * k * Math.min(1, S.t); S.p[0] += Math.cos(S.hd) * dt * 60 * k * S.t; S.p[2] += Math.sin(S.hd) * dt * 60 * k * S.t; if (S.t > 5) S = null; hudOn = false; return false; }
     hudOn = false;
     if (S.st === 'parked') {
+      if (!b.p.every(isFinite) || !b.v.every(isFinite)) { b.p = S.goodP ? [...S.goodP] : toW(S, [D.door.x, D.f + 1, D.door.hz - D.ramp - 3]); b.v = [0, 0, 0]; } else S.goodP = [...b.p]; // never lose the ball
       const q = toL(S, b.p), inside = shipInside(D, q); S.inside = inside; S.thr += (0 - S.thr) * Math.min(1, dt * 2);
       // the ramp opens when you come close (on the ground it reaches down to the ground; in the air it lies flat)
-      const door = toW(S, [D.door.x, D.f, D.door.hz]), dd = len(sub(b.p, door)), R = g.realm, hingeY = S.p[1] + D.f, gy = R && R.kind === 'orbit' ? -1e9 : groundAt(door[0] - Math.sin(S.hd) * 2, door[2] + Math.cos(S.hd) * 2);
-      const drop = hingeY - gy, grounded = drop < D.f + D.rest + 6;
-      if (grounded) { S.ext = Math.max(0, Math.ceil(drop / Math.sin(0.55) - D.ramp)); S.rampOpen = -Math.asin(Math.min(0.97, drop / (D.ramp + S.ext))); } else { S.ext = 0; S.rampOpen = -0.04; }
-      const want = dd < 14 ? S.rampOpen : Math.PI / 2; if ((dd < 14) !== !!S.rampWas) { S.rampWas = dd < 14; snd(dd < 14 ? 'rampOpen' : 'rampClose'); } S.ramp += Math.max(-dt * 1.4, Math.min(dt * 1.4, want - S.ramp));
+      const door = toW(S, [D.door.x, D.f, D.door.hz]), dd = len(sub(b.p, door)), R = g.realm;
+      const rk = S.p.map(Math.round).join(',') + ':' + S.hd.toFixed(2); if (S.rampKey !== rk) { S.rampKey = rk; rampFit(S, R && R.kind === 'orbit'); }
+      const near = dd < Math.max(14, D.ramp + S.extFit + 9), want = near ? S.rampOpen : Math.PI / 2; if (near !== !!S.rampWas) { S.rampWas = near; snd(near ? 'rampOpen' : 'rampClose'); } S.ramp += Math.max(-dt * 1.4, Math.min(dt * 1.4, want - S.ramp));
+      { const te = S.ramp < 1.25 ? S.extFit : 0; S.ext += Math.max(-dt * 6, Math.min(dt * 6, te - S.ext)); } // the extra length slides out once the ramp is down
       // roll onto the seat to fly (after you have stepped off it once)
       const sd = Math.hypot(q[0] - D.seat[0], q[2] - D.seat[2]);
       if (sd > 1.5) S.armed = true;

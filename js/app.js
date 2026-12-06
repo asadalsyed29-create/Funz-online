@@ -334,7 +334,10 @@
       setTimeout(() => { if (!G || !G.game) return; const o = document.createElement('canvas'); o.width = 192; o.height = 120; if (G.game.shipSnap(id, o, 0.8, 0.32)) { snapCache.set(id, o); cv.getContext('2d').drawImage(o, 0, 0, cv.width, cv.height); } }, 30 + snapCache.size * 4); };
     const ROOM_NAME = { cabin: 'Cabin', cockpit: 'Cockpit', engine: 'Engine room', lounge: 'Lounge', bunks: 'Bunks', cargo: 'Cargo hold', galley: 'Galley', mess: 'Mess hall', bridge: 'Bridge', reactor: 'Reactor', hangar: 'Hangar deck', garden: 'Garden', observe: 'Observation deck' };
     window.openHangar = () => { if (show(hBox)) { if (!hSel) hSel = (Object.values(SHIPS).find(S => S.tier === hTier && ownsShip(S.id)) || Object.values(SHIPS).find(S => S.tier === hTier)).id; renderHangar(); spinPrev(); } };
-    const spinPrev = () => { cancelAnimationFrame(hRaf); const cv = hBox.querySelector('.hPrev canvas'); if (!cv || hBox.classList.contains('hidden')) return; if (!hDrag) hYaw += 0.006; if (G && G.game) G.game.shipSnap(hSel, cv, hYaw, 0.26); hRaf = requestAnimationFrame(spinPrev); };
+    let hSpun = null; // the ship in the big preview keeps its model while it shows; let go of it after
+    const spinPrev = () => { cancelAnimationFrame(hRaf); const cv = hBox.querySelector('.hPrev canvas'), gm = G && G.game;
+      if (hSpun && gm && (hSpun !== hSel || !cv || hBox.classList.contains('hidden'))) { gm.dropShip(hSpun); hSpun = null; }
+      if (!cv || hBox.classList.contains('hidden')) return; if (!hDrag) hYaw += 0.006; if (gm && gm.shipSnap(hSel, cv, hYaw, 0.26, 1, true)) hSpun = hSel; hRaf = requestAnimationFrame(spinPrev); };
     const renderHangar = () => {
       const body = hBox.querySelector('.xBody'); body.textContent = '';
       const tabs = document.createElement('div'); tabs.className = 'xSeg hTabs';
