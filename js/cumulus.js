@@ -121,7 +121,7 @@ var Cumulus = window.Cumulus = {
     // his real recorded voice if it's there (voice/cumulus/01.mp3 or .wav ...), otherwise the device's own voice (Microsoft David on Windows)
     if (this.noRec !== true) {
       const name = 'voice/cumulus/' + String(line[0]).padStart(2, '0'), exts = this.ext ? [this.ext] : ['mp3', 'wav'];
-      const go = i => { const a = new Audio(name + '.' + exts[i]); a.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8)); this.rec = a;
+      const go = i => { const a = new Audio(name + '.' + exts[i] + '?kal1'); a.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8)); this.rec = a;
         a.onerror = () => { if (this.rec !== a) return; if (i + 1 < exts.length) return go(i + 1); this.noRec = true; this.rec = null; this.tts(text); };
         a.oncanplay = () => { this.ext = exts[i]; };
         a.play().catch(() => { if (this.rec === a && !a.error) { this.rec = null; this.tts(text); } }); };
