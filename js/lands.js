@@ -432,6 +432,10 @@ function buildLand(gl, st, T, I, idx) {
     }
     const f3 = fl[3], o3 = [f3.x - dx * 11 * DS, f3.y, f3.z - dz * 11 * DS];
     mb.push(o3, rot, DS); dmb.push(o3, rot, DS); buildPlace(mb, dmb, I.place, 22, 18, s, R, false); mb.pop(); dmb.reset();
+    // Tobin the balloon merchant: his hot air balloon is tied to the first isle, over its edge, bobbing (js/lorinix.js draws it)
+    { const f0 = fl[0], a = I.dir * 1.57 + 2.2, rr = f0.r * 0.62, bx = f0.x + Math.cos(a) * rr, bz = f0.z + Math.sin(a) * rr, an = [f0.x + Math.cos(a) * rr * 0.55, f0.y, f0.z + Math.sin(a) * rr * 0.55];
+      mb.cyl(an[0], an[1] - 0.3, an[2], 0.35, 0.3, 1.6, 8, C('#6a4a32')); mb.cyl(an[0], an[1] + 1.1, an[2], 0.42, 0.42, 0.25, 8, C('#4a3424'));
+      s.merchant = { p: [bx, f0.y + 3.4, bz], anchor: [an[0], an[1] + 1.2, an[2]], yaw: Math.atan2(f0.x - bx, f0.z - bz) }; }
     const hiF = fl[N - 1];
     s.spots.push({ kind: I.place, name: I.placeName, p: [f3.x, f3.y + 2, f3.z] }, { kind: 'summit', name: 'Highest isle', p: [hiF.x, hiF.y + 2, hiF.z] }, { kind: 'lift', name: 'Elevator', p: [cx + 6, base + 2, cz] });
     s.signs.push({ p: [f3.x, f3.y + 12, f3.z], t: I.placeName });
@@ -796,6 +800,7 @@ function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
     for (let g = 1; g <= 3; g++) { const cur = [p[0] + nx * (1 + g * 0.3) + sway * g * 0.4, p[1] + 0.5 - len * g / 3, p[2] + nz * (1 + g * 0.3) + sway * g * 0.3], w = 1 - g * 0.25;
       dmb.tri2([prev[0] - ox, prev[1], prev[2] - oz], [prev[0] + ox, prev[1], prev[2] + oz], [cur[0] + ox * w, cur[1], cur[2] + oz * w], col); dmb.tri2([prev[0] - ox, prev[1], prev[2] - oz], [cur[0] + ox * w, cur[1], cur[2] + oz * w], [cur[0] - ox * w, cur[1], cur[2] - oz * w], col); prev = cur; }
   }
+  return V[3]; // the rim, for walls and anything placed along the edge
 }
 function landRelief(N, x, z, e, I0, h) {
   if (!I0 || e <= 0.04 || I0.kind === 'special' || I0.kind === 'plaza' || I0.kind === 'hub') return h;

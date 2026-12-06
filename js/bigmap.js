@@ -118,10 +118,10 @@ const BigMap = (() => {
   // ---------- the planets map: a real 3D solar system, drawn by a shader ----------
   // The sun sits in the middle and every planet goes round it on its own orbit. Drag to turn the view.
   // Only the planet you are on shows its regions. Other planets are only reached by flying a ship through space.
-  const PLANET_TYPE = { Nautara: 0, Kelar: 1, Vyrnox: 2, Oskarr: 3, Artex: 4 };
-  const PLANET_ORBIT = [8.5, 13, 17.5, 22, 26.5], PLANET_SIZE = [2.5, 2.2, 2.35, 2.6, 2.25];
+  const PLANET_TYPE = { Nautara: 0, Kelar: 1, Vyrnox: 2, Oskarr: 3, Artex: 4, Lorinix: 5 };
+  const PLANET_ORBIT = [8.5, 13, 17.5, 22, 26.5, 31], PLANET_SIZE = [2.5, 2.2, 2.35, 2.6, 2.25, 2.0];
   let planetHits = [], pcam = { yaw: 0.5, pitch: 0.42, dist: 40 }, pSel = null, pgl = null, pT0 = performance.now();
-  function planetList() { const out = []; for (const [id, r] of Object.entries(REGIONS)) { let p = out.find(q => q.name === r.planet); if (!p) out.push(p = { name: r.planet, regions: [] }); p.regions.push({ id, ...r }); } return out; }
+  function planetList() { const out = []; for (const [id, r] of Object.entries(REGIONS)) { if (r.beta && !window.NAUTIC_BETA) continue; let p = out.find(q => q.name === r.planet); if (!p) out.push(p = { name: r.planet, regions: [] }); p.regions.push({ id, ...r }); } return out; }
   const planetAng = (k, t) => k * 2.1 + 0.6 + t * 0.03 / Math.sqrt(PLANET_ORBIT[k] / 7);
   const planetNow = () => (REGIONS[regionNow()] || {}).planet || 'Nautara';
   function showPlanets() { const k = PLANET_TYPE[planetNow()] ?? 0, a = planetAng(k, (performance.now() - pT0) / 1000); pcam.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + 2.2; pcam.dist = 40 + k * 3; pcam.pitch = 0.42; mode = 'planets'; placing = false; isle = -1; pSel = null; $('mapTitle').textContent = 'Planets'; $('mapBack').classList.add('hidden'); updateWayBtn(); info(); }
@@ -139,7 +139,7 @@ const BigMap = (() => {
   const planetTarget = name => { const p = planetList().find(q => q.name === name); const b = p && p.regions.filter(r => r.built); return b && b.length ? b[0].id : null; };
   const PVS = 'attribute vec2 aP;void main(){gl_Position=vec4(aP,0.0,1.0);}';
   const PFS = `precision highp float;
-uniform vec2 uRes;uniform vec3 uEye,uR,uU,uF;uniform float uT,uTan;uniform vec4 uP[5];uniform float uSpin[5];uniform float uCur;
+uniform vec2 uRes;uniform vec3 uEye,uR,uU,uF;uniform float uT,uTan;uniform vec4 uP[6];uniform float uSpin[6];uniform float uCur;
 float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -162,6 +162,8 @@ void surf(float k,vec3 n,float t,out vec3 col,out vec3 emi,out float spec){
  }else if(k<3.5){ // Oskarr: ice, blue cracks, frozen bands
   col=mix(vec3(0.72,0.82,0.92),vec3(0.97,0.98,1.0),e);col=mix(col,vec3(0.5,0.68,0.88),0.35*smoothstep(0.3,0.0,abs(sin(n.y*9.0+e*4.0))));
   float c=abs(fbm(n*5.0)-0.5);col=mix(col,vec3(0.25,0.45,0.75),smoothstep(0.025,0.0,c));spec=0.5;
+ }else if(k>4.5){ // Lorinix: no ground, only white cloud with green islands floating in it
+  col=mix(vec3(0.82,0.86,0.94),vec3(1.0),smoothstep(0.35,0.65,d));float is=smoothstep(0.66,0.7,fbm(n*9.0+2.0));col=mix(col,mix(vec3(0.36,0.6,0.3),vec3(0.62,0.55,0.42),d),is*0.85);
  }else{ // Artex: metal plates and city lights
   float la=atan(n.z,n.x)*6.0,lo=asin(clamp(n.y,-1.0,1.0))*8.0;vec2 g=abs(fract(vec2(la,lo))-0.5);
   col=mix(vec3(0.42,0.44,0.48),vec3(0.62,0.6,0.56),step(0.5,h3(floor(vec3(la,lo,1.0)))))*(0.8+d*0.3);
@@ -180,9 +182,9 @@ void main(){
  if(ts>0.0){vec3 n=normalize(ro+rd*ts);float g=fbm(n*6.0+vec3(uT*0.08,0.0,uT*0.05));col=mix(vec3(1.0,0.55,0.12),vec3(1.0,0.95,0.7),g)*(0.75+0.5*pow(max(dot(n,-rd),0.0),0.6))*1.25;best=ts;}
  // the orbits (lines on the flat plane the planets go round in)
  if(rd.y*ro.y<0.0){float tp=-ro.y/rd.y;if(tp<best){vec3 p=ro+rd*tp;float r=length(p.xz),w=tp*0.0022;
-  for(int i=0;i<5;i++){float R=length(uP[i].xz);float on=float(abs(float(i)-uCur)<0.5);col+=mix(vec3(0.35,0.42,0.6),vec3(1.0,0.86,0.3),on)*smoothstep(w*(1.0+on),0.0,abs(r-R))*(0.35+on*0.45);}}}
+  for(int i=0;i<6;i++){if(uP[i].w<=0.0)continue;float R=length(uP[i].xz);float on=float(abs(float(i)-uCur)<0.5);col+=mix(vec3(0.35,0.42,0.6),vec3(1.0,0.86,0.3),on)*smoothstep(w*(1.0+on),0.0,abs(r-R))*(0.35+on*0.45);}}}
  // the planets
- for(int i=0;i<5;i++){vec3 c=uP[i].xyz;float R=uP[i].w;float t=hitS(ro,rd,c,R);
+ for(int i=0;i<6;i++){vec3 c=uP[i].xyz;float R=uP[i].w;if(R<=0.0)continue;float t=hitS(ro,rd,c,R);
   // Artex has a ring of old wreckage
   if(i==4){vec3 nr=normalize(vec3(0.25,1.0,0.15));float dn=dot(rd,nr);if(abs(dn)>1e-4){float tr=dot(c-ro,nr)/dn;if(tr>0.0&&tr<best&&(t<0.0||tr<t)){vec3 q=ro+rd*tr-c;float rr=length(q)/R;
    if(rr>1.5&&rr<2.4){float band=0.55+0.45*sin(rr*38.0)*sin(rr*11.0);vec3 rc=vec3(0.7,0.62,0.5)*band;float a=0.75*smoothstep(1.5,1.6,rr)*smoothstep(2.4,2.3,rr);
@@ -191,10 +193,10 @@ void main(){
    vec3 ln=rotY(rotZ(n,0.35),uSpin[i]);vec3 sc,em;float sp;surf(float(i),ln,uT,sc,em,sp);
    float dif=max(dot(n,L),0.0),amb=0.1;
    // clouds on the planets with air
-   if(i<2||i==3){float cl=smoothstep(0.55,0.75,fbm(rotY(ln,uT*0.02)*4.0+7.0));sc=mix(sc,vec3(1.0),cl*(i==3?0.4:0.75));sp*=1.0-cl;}
+   if(i<2||i==3||i==5){float cl=smoothstep(0.55,0.75,fbm(rotY(ln,uT*0.02)*4.0+7.0));sc=mix(sc,vec3(1.0),cl*(i==3?0.4:0.75));sp*=1.0-cl;}
    vec3 hv=normalize(L-rd);vec3 c2=sc*(amb+dif*1.1)+vec3(1.0,0.95,0.85)*pow(max(dot(n,hv),0.0),40.0)*sp*dif*0.8;
    c2+=em*smoothstep(0.25,-0.1,dot(n,L))+em*0.25;
-   float fr=pow(1.0-max(dot(n,-rd),0.0),3.0);vec3 air=i==0?vec3(0.35,0.6,1.0):i==1?vec3(0.3,0.95,0.95):i==2?vec3(1.0,0.4,0.15):i==3?vec3(0.75,0.88,1.0):vec3(0.6,0.6,0.7);
+   float fr=pow(1.0-max(dot(n,-rd),0.0),3.0);vec3 air=i==5?vec3(0.7,0.82,1.0):i==0?vec3(0.35,0.6,1.0):i==1?vec3(0.3,0.95,0.95):i==2?vec3(1.0,0.4,0.15):i==3?vec3(0.75,0.88,1.0):vec3(0.6,0.6,0.7);
    c2+=air*fr*(0.25+0.9*max(dot(n,L)+0.3,0.0));
    col=c2;}
   // a soft glow of air around each planet
@@ -223,7 +225,7 @@ void main(){
     const tanH = Math.tan(0.42) * Math.max(1, 1.1 * (h / w) * 1.9);
     // where each planet is now
     const P = [], spin = [], pos = {};
-    for (let k = 0; k < 5; k++) { const R = PLANET_ORBIT[k], a = planetAng(k, t); P.push(Math.cos(a) * R, 0, Math.sin(a) * R, PLANET_SIZE[k]); spin.push(t * 0.12 + k); }
+    for (let k = 0; k < 6; k++) { const R = PLANET_ORBIT[k], a = planetAng(k, t), on = k < 5 || !!window.NAUTIC_BETA; P.push(on ? Math.cos(a) * R : 0, 0, on ? Math.sin(a) * R : 0, on ? PLANET_SIZE[k] : 0); spin.push(t * 0.12 + k); }
     const P3 = k => [P[k * 4], P[k * 4 + 1], P[k * 4 + 2]];
     const project = p => { const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2]; return [w / 2 + (v[0] * Rr[0] + v[2] * Rr[2]) / (z * tanH) * h / 2, h / 2 - (v[0] * U[0] + v[1] * U[1] + v[2] * U[2]) / (z * tanH) * h / 2, z]; };
     const G = planetGL(cv);
@@ -258,7 +260,7 @@ void main(){
   }
   function updateWayBtn() {
     const w = host && getWay(), pl = mode === 'planets';
-    $('mapGo').classList.toggle('hidden', !w || placing || pl); $('mapTravel').classList.toggle('hidden', pl ? (window.NAUTIC_GC || !pSel) : here() || !!w);
+    $('mapGo').classList.toggle('hidden', !w || placing || pl); $('mapTravel').classList.toggle('hidden', pl ? ((window.NAUTIC_GC && pSel !== 'Lorinix') || !pSel) : here() || !!w);
     $('mapTravel').innerHTML = icon('planet', 16) + (pl && pSel ? ' Travel to ' + pSel : ' Travel here'); $('mapGl').classList.toggle('hidden', !pl);
     $('mapWay').classList.toggle('hidden', pl); $('mapMe').classList.toggle('hidden', pl); $('mapIn').classList.toggle('hidden', pl); $('mapOut').classList.toggle('hidden', pl);
     const one = SAME().length < 2; $('mapPrev').classList.toggle('hidden', pl || one); $('mapNext').classList.toggle('hidden', pl || one);

@@ -14,23 +14,35 @@ var Cumulus = window.Cumulus = {
     done: [[14, "That's all five! I feel whole again."], [15, "Thank you. I put some coins in your bag."], [16, "And if you ever see a cumulus that keeps growing taller and taller... maybe get inside."]],
     chat: [[[17, "Nice weather today. I might have something to do with that."]], [[18, "Congestus keeps telling me to grow up. I like being small."]], [[19, "Have you seen the giant spires? I float round them sometimes. The view is great."]],
       [[20, "When the band plays, I split in half on every note. It tickles."]], [[21, "The lightning out there? Not me. I'm the friendly one."]]],
+    // things you can ask him (beta: the one about the band's new home is only for those who can go there)
+    open: [[[29, "Sure. What do you want to know?"]], [[30, "Ask away. I'm a very open cloud."]]],
+    qs: [
+      { q: 'Who are you?', a: [[22, "I'm Cumulus. The smallest cloud in the Storm Band. Also the fluffiest. Nobody argues about that."]] },
+      { q: "What's the Storm Band?", a: [[23, "We're a band of storms. Congestus, Supercell, Hailstorm, Ball Lightning, Pi Storm, and me. We play songs. Loud ones, mostly. Not mine, though."]] },
+      { q: 'Why are you black?', a: [[24, "I'm not really black. I'm a cutout. It's a style thing. Very artistic."]] },
+      { q: 'Can you make rain?', a: [[25, "Me? No. I'm too small. If I tried really hard, maybe one drop. It would be a very sad drop."]] },
+      { q: 'Where is the rest of the band?', a: [[26, "Most of them went to Lorinix. A planet made of floating islands. You need a pass from Tobin, the balloon man. His balloon is tied up at the Floating Isles."]], beta: true },
+      { q: 'Any tips?', a: [[27, "Shooting elevators are faster than climbing. And if the sky turns dark green, go inside. Trust me."]] },
+      { q: 'What happens when you grow up?', a: [[28, "I become Congestus. Then maybe a big thunderstorm. But I'd rather stay like this. Small clouds have more fun."]] },
+      { q: 'Are you scared of anything?', a: [[31, "The sun at noon. It shrinks me. And dry air. Dry air is the worst."]] },
+      { q: "What's your favourite place?", a: [[32, "The top of a cloud spire. Up there, everyone else is below me for once."]] },
+      { q: 'Do you have friends?', a: [[33, "The whole band. And you, now. You count. I decided."]] },
+      { q: 'What do you eat?', a: [[34, "Water vapour. Warm, rising, fresh. Breakfast is my favourite. The morning sun makes it just right."]] },
+      { q: 'Where do clouds come from?', a: [[35, "Warm air goes up, it cools down, and the water in it turns into tiny drops. Lots of tiny drops. That's me."]] },
+      { q: 'Do you ever sleep?', a: [[36, "At night I go flat and quiet. Some people call that fog. I call it a nap."]] },
+      { q: "What's the scariest storm you know?", a: [[37, "Supercell. Don't tell him I said that. He'd be too pleased."]] },
+      { q: 'Can I hug you?', a: [[38, "You'd go straight through me. But it's the thought that counts. Consider me hugged."]] },
+    ],
   },
   st() { try { return JSON.parse(localStorage.getItem('nautic.cu') || '{}'); } catch (e) { return {}; } },
   save(s) { try { localStorage.setItem('nautic.cu', JSON.stringify(s)); } catch (e) {} },
   init(h) {
     this.h = h; this.on = !!window.NAUTIC_NEW; if (!this.on) return;
     if (typeof QUESTS !== 'undefined' && !QUESTS.find(q => q.id === 'cumulus')) QUESTS.push({ id: 'cumulus', name: "Cumulus's lost puffs", desc: 'Find 5 cloud puffs on the mountain tops for Cumulus', stat: 'cuPuffs', goal: 5, coins: 150 });
-    const css = document.createElement('style'); css.textContent = `
-#cuTalk{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:22%;z-index:40;background:#fff;color:#111;border:1.5px solid #111;padding:9px 20px;font:600 15px Georgia,"Times New Roman",serif;letter-spacing:.3px;border-radius:3px}
-#cuBox{position:fixed;left:0;right:0;margin:0 auto;bottom:6%;box-sizing:border-box;z-index:41;width:min(560px,86vw);background:#fff;color:#111;border:1.5px solid #111;border-radius:3px;padding:12px 16px 10px;font:16px/1.4 Georgia,"Times New Roman",serif}
-#cuBox b{display:block;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px}
-#cuBox .row{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
-#cuBox button{background:#111;color:#fff;border:0;padding:6px 14px;font:600 14px Georgia,serif;border-radius:2px}
-#cuBox button.alt{background:#fff;color:#111;border:1px solid #111}`;
-    document.head.append(css);
-    const t = document.createElement('button'); t.id = 'cuTalk'; t.textContent = 'Talk to Cumulus'; t.style.display = 'none'; t.onclick = () => this.talk(); document.body.append(t);
-    const b = document.createElement('div'); b.id = 'cuBox'; b.style.display = 'none'; b.innerHTML = '<b>Cumulus</b><div class="tx"></div><div class="row"></div>'; document.body.append(b);
-    this.tBtn = t; this.box = b;
+    this.tBtn = Talk.asker('Talk to Cumulus', () => this.talk());
+    // who he is in the talking box: his own cutout as the picture, his own recorded voice
+    this.who = { name: 'Cumulus', title: 'Storm Band', voice: n => 'voice/cumulus/' + String(n).padStart(2, '0') + '.mp3?kal2', ttsVoice: /microsoft david|david|daniel|en-us-x-iom|en-gb-x-rjs/i, pitch: 0.95,
+      draw: (g, S) => { const k = S * 0.095, ox = S / 2, oy = S * 0.7; g.fillStyle = '#151515'; g.beginPath(); g.moveTo(ox + CU_PROF[0][0] * k, oy - CU_PROF[0][2] * k); for (const q of CU_PROF) g.lineTo(ox + q[0] * k, oy - q[1] * k); for (let i = CU_PROF.length - 1; i >= 0; i--) g.lineTo(ox + CU_PROF[i][0] * k, oy - CU_PROF[i][2] * k); g.closePath(); g.fill(); } };
   },
   // ---------- his look: flat, 2D, exactly the black cutout from the Storm Band Rework (traced from its picture) ----------
   // two halves that meet at x = 0; each is drawn as thin upright strips following the scalloped top edge, both sides
@@ -49,7 +61,7 @@ var Cumulus = window.Cumulus = {
   },
   // ---------- each frame ----------
   tick(G, dt, now) {
-    if (!this.on || !G || !G.game || G.game.realm || G.game.cave) { this.show(false); return; }
+    if (!this.on || !G || !G.game || G.game.realm || G.game.cave || G.region === 'lorinix') { this.show(false); return; }
     const T = G.game.T, key = (G.region || 'berekor');
     if (this.regionKey !== key || !this.p) {
       this.regionKey = key; const x = 14, z = 20; this.p = [x, Math.max(T.ground(x, z), typeof SEA === 'number' ? SEA : 0) + 1.6, z];
@@ -76,7 +88,7 @@ var Cumulus = window.Cumulus = {
   show(v) { if (!this.tBtn) return; const want = v ? '' : 'none'; if (this.tBtn.style.display !== want) this.tBtn.style.display = want; },
   // ---------- drawing (called from the game's render) ----------
   draw(game, G, vis) {
-    if (!this.on || !this.p || game.realm || game.cave) return;
+    if (!this.on || !this.p || game.realm || game.cave || game.region === 'lorinix') return;
     if (!this.mesh) this.mesh = this.model(game.gfx);
     const e = game.cam.eye, face = (p) => Math.atan2(e[0] - p[0], e[2] - p[2]);
     G.mat(0, 0, 0); G.tex(0);
@@ -95,56 +107,25 @@ var Cumulus = window.Cumulus = {
     const s = this.st(); if (!s.q || s.done || !this.puffs.length) return;
     for (const pf of this.puffs) if (!pf.got && vis(pf.p[0], pf.p[2], 1800, 10)) { const t = this.bob + pf.p[0] * 0.01; place([pf.p[0], pf.p[1] + Math.sin(t * 2) * 0.4, pf.p[2]], face(pf.p), 0.22, 0, 0, Math.sin(t * 3) * 0.05); }
   },
-  // ---------- talking ----------
+  // ---------- talking (the shared talking box, js/talk.js) ----------
   talk() {
-    const s = this.st(), prog = this.h.prog;
-    let lines, after = null;
-    if (!s.met) { lines = this.LINES.meet; after = 'offer'; }
-    else if (!s.q) { lines = this.LINES.ask; after = 'offer'; }
+    const s = this.st(), prog = this.h.prog, bye = { t: 'Bye', f: () => Talk.close(), alt: true };
+    // questions: three you haven't asked yet each time, then the next three
+    const ask = (first) => { const all = this.LINES.qs.filter(q => !q.beta || window.NAUTIC_BETA); this.qi = this.qi || 0; const pick = []; for (let k = 0; k < 3; k++) pick.push(all[(this.qi + k) % all.length]);
+      const ch = pick.map(q => ({ t: q.q, f: () => { this.qi = (all.indexOf(q) + 1) % all.length; Talk.say(this.who, q.a, [{ t: 'Ask something else', f: () => ask(false) }, bye], () => this.close()); } }));
+      ch.push({ t: 'Other questions', alt: true, f: () => { this.qi = (this.qi + 3) % all.length; ask(false); } }, bye);
+      const o = this.LINES.open; Talk.say(this.who, first ? o[Math.floor(Math.random() * o.length)] : o[0], ch, () => this.close()); };
+    const qBtn = { t: 'Ask him something', f: () => ask(true) };
+    const offer = [{ t: "I'll find them", f: () => { const s = this.st(); s.q = true; this.save(s); Talk.say(this.who, this.LINES.yes, [qBtn, bye], () => this.close()); } }, qBtn, { t: 'Not now', f: () => Talk.close(), alt: true }];
+    const chat = () => { const c = this.LINES.chat, i = (this.ci = ((this.ci ?? Math.floor(Math.random() * c.length)) + 1) % c.length); Talk.say(this.who, c[i], [{ t: 'Tell me more', f: chat }, qBtn, bye], () => this.close()); };
+    let lines, ch = [qBtn, bye];
+    if (!s.met) { lines = this.LINES.meet; ch = offer; }
+    else if (!s.q) { lines = this.LINES.ask; ch = offer; }
     else if (!s.done && prog.count('cuPuffs') < 5) lines = this.LINES.going(Math.min(5, prog.count('cuPuffs')));
-    else if (!s.thanked) { lines = this.LINES.done; s.thanked = true; s.done = true; this.save(s); }
-    else lines = this.LINES.chat[Math.floor(Math.random() * this.LINES.chat.length)];
+    else if (!s.thanked) { lines = this.LINES.done; s.thanked = true; s.done = true; this.save(s); ch = [{ t: 'Chat', f: chat }, qBtn, bye]; }
+    else { s.met = true; this.save(s); this.talking = true; this.show(false); chat(); return; }
     s.met = true; this.save(s);
-    this.lines = lines; this.li = 0; this.after = after; this.talking = true; this.show(false); this.box.style.display = ''; this.say();
+    this.talking = true; this.show(false); Talk.say(this.who, lines, ch, () => this.close());
   },
-  say() {
-    const tx = this.box.querySelector('.tx'), row = this.box.querySelector('.row'), line = this.lines[this.li], last = this.li >= this.lines.length - 1;
-    tx.textContent = line[1]; row.textContent = '';
-    const btn = (t, f, alt) => { const b = document.createElement('button'); b.textContent = t; if (alt) b.className = 'alt'; b.onclick = f; row.append(b); };
-    if (!last) btn('Next', () => { this.li++; this.say(); });
-    else if (this.after === 'offer') { btn('Not now', () => this.close(), true); btn("I'll find them", () => { const s = this.st(); s.q = true; this.save(s); this.lines = this.LINES.yes; this.li = 0; this.after = null; this.say(); }); }
-    else btn('Bye', () => this.close());
-    this.speak(line);
-  },
-  speak(line) {
-    const text = line[1]; this.stopVoice();
-    // his real recorded voice if it's there (voice/cumulus/01.mp3 or .wav ...), otherwise the device's own voice (Microsoft David on Windows)
-    if (this.noRec !== true) {
-      const name = 'voice/cumulus/' + String(line[0]).padStart(2, '0'), exts = this.ext ? [this.ext] : ['mp3', 'wav'];
-      const go = i => { const a = new Audio(name + '.' + exts[i] + '?kal2'); a.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8)); this.rec = a;
-        a.onerror = () => { if (this.rec !== a) return; if (i + 1 < exts.length) return go(i + 1); this.noRec = true; this.rec = null; this.tts(text); };
-        a.oncanplay = () => { this.ext = exts[i]; };
-        a.play().catch(() => { if (this.rec === a && !a.error) { this.rec = null; this.tts(text); } }); };
-      go(0); return;
-    }
-    this.tts(text);
-  },
-  stopVoice() { if (this.rec) { try { this.rec.pause(); } catch (e) {} this.rec = null; } try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} },
-  tts(text) {
-    const S = window.speechSynthesis; if (!S) { this.fakeWords(text); return; }
-    try {
-      S.cancel(); const u = new SpeechSynthesisUtterance(text), vs = S.getVoices().filter(v => /^en/i.test(v.lang));
-      const pick = vs.find(v => /microsoft david/i.test(v.name)) || vs.find(v => /david|daniel|male|en-us-x-iom|en-gb-x-rjs/i.test(v.name)) || vs.find(v => v.default) || vs[0]; if (pick) u.voice = pick;
-      u.rate = 1.0; u.pitch = 0.95; u.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8));
-      let words = false, started = false; setTimeout(() => { if (!started && this.talking) this.fakeWords(text); }, 900); u.onboundary = e => { if (e.name === 'word' || e.name === undefined) { words = true; this.word(); } };
-      u.onstart = () => { started = true; setTimeout(() => { if (!words) this.fakeWords(text, true); }, 700); };
-      u.onend = () => { this.fake = null; this.together(); };
-      S.speak(u);
-    } catch (e) { this.fakeWords(text); }
-  },
-  // some phones don't say when each word starts: split on a steady beat instead
-  fakeWords(text, already) { const n = text.split(/\s+/).length; let i = already ? 2 : 0; clearInterval(this.fake); this.fake = setInterval(() => { if (!this.talking || i++ >= n) { clearInterval(this.fake); this.together(); return; } this.word(); }, 330); },
-  word() {}, // he doesn't dance while he talks: he just floats
-  together() { this.sepT = 0; this.aT = Math.round(this.aT / (Math.PI * 2)) * Math.PI * 2; },
-  close() { this.talking = false; this.box.style.display = 'none'; clearInterval(this.fake); this.stopVoice(); this.together(); },
+  close() { if (Talk.on && Talk.who === this.who) { Talk.close(); return; } this.talking = false; this.together(); },
 };

@@ -194,6 +194,7 @@ const regionTheme = id => REGION_THEMES[(REGIONS[id] || {}).theme] || null;
 
 // the land of a themed region (called from Terrain.info)
 Terrain.prototype.infoTheme = function (x, z) {
+  if (this.theme === 'lorinix') return lorinixInfo(x, z);
   const C = REGION_THEMES[this.theme], N = this.N, d0 = Math.hypot(x, z), st = v => (v - 0.5) * 1.7 + 0.5, SP = C.specials;
   // every island is a landmark (js/lands.js): the land is the nearest island's round shape, pushed about so the coast is wobbly
   const LI = landsOf(this.theme), wob = N.fbm(x / 420, z / 420, 231, 3) - 0.5; let e = -2, I0 = null;
@@ -242,3 +243,28 @@ Terrain.prototype.kindAt = function (x, z) {
   }
   return keys[k];
 };
+
+// ---------- Lorinix: a planet with no ground at all, only islands floating over a sea of cloud (beta) ----------
+// The land is far down under the clouds; every island is a mesh (js/lorinix.js). The layout lives here so the map baker sees it too.
+var MAP_BAKE = typeof MAP_BAKE !== 'undefined' && MAP_BAKE;
+const LOR = {
+  plaza: { x: 0, z: 0, top: 140, r: 230 },
+  // the Home Islands, east: a village isle in the middle and four windmill isles round it, joined by bridges
+  home: [{ x: 720, z: -40, top: 150, r: 120 }, { x: 885, z: 95, top: 158, r: 60 }, { x: 905, z: -175, top: 146, r: 56 }, { x: 640, z: -225, top: 162, r: 52 }, { x: 610, z: 125, top: 154, r: 54 }],
+  // the Floating Rocks, west: huge snowy chunks climbing higher and higher; the last one is the highest
+  rocks: [{ x: -560, z: 60, top: 150, r: 55 }, { x: -680, z: -90, top: 185, r: 70 }, { x: -830, z: 30, top: 215, r: 85 }, { x: -760, z: 215, top: 248, r: 60 }, { x: -930, z: -130, top: 272, r: 75 },
+    { x: -1010, z: 125, top: 300, r: 65 }, { x: -880, z: 320, top: 322, r: 52 }, { x: -1120, z: -20, top: 348, r: 90 }],
+};
+Object.assign(BIOMES, { 60: { name: 'Lorinix skies', ground: '#eef2f8', rock: '#9aa6b8', mood: 'sky', amb: 'snow', flat: '#eef2f8', sym: ['rock', '#9aa6b8'] } });
+REGION_THEMES.lorinix = { scale: 1000, amp: 0, beach: 60, kinds: { sky: { b: 60, shape: 'flat' } }, sky: { hor: [0.8, 0.87, 0.96], zen: [0.34, 0.54, 0.86], sun: [1.0, 0.96, 0.9], k: 0.45, fog: 0.5 },
+  landing: 'Floating Plaza', tag: 'Islands floating over a sea of cloud', specials: [] };
+// the ground of Lorinix: nothing but cloud far below (the map baker sees the island tops instead)
+function lorinixInfo(x, z) {
+  if (MAP_BAKE) {
+    const isl = [[LOR.plaza, 61], ...LOR.home.map(q => [q, 62]), ...LOR.rocks.map(q => [q, 63])];
+    for (const [q, b] of isl) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r * 0.97) return { h: 6 + q.top * 0.05, b: q === LOR.plaza && d < 110 ? 64 : b, temp: 0.5, moist: 0.5, vol: 0 }; }
+    return { h: -20, b: 0, temp: 0.5, moist: 0.5, vol: 0 };
+  }
+  return { h: -160, b: 60, temp: 0.5, moist: 0.5, vol: 0 };
+}
+Object.assign(BIOMES, { 61: { name: 'Floating Plaza', ground: '#7fae58' }, 62: { name: 'Home Islands', ground: '#86b45a' }, 63: { name: 'Floating Rocks', ground: '#f2f5fa' }, 64: { name: 'Plaza stones', ground: '#d9d2c2' } });

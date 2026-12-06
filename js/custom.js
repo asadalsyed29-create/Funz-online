@@ -144,7 +144,7 @@ class Progress {
   has(set, key) { return !!(this.sets[set] && this.sets[set][key]); }
   count(set) { return this.sets[set] ? Object.keys(this.sets[set]).length : 0; }
   give(n) { this.coins += coinsX(n); this.dirty = true; }
-  value(q) { return q.stat === 'biomes' || q.stat === 'places' || q.stat === 'kinds' || q.stat === 'ways' || q.stat === 'chests' || q.stat === 'cuPuffs' ? this.count(q.stat) : (this.stats[q.stat] || 0); }
+  value(q) { return q.stat === 'biomes' || q.stat === 'places' || q.stat === 'kinds' || q.stat === 'ways' || q.stat === 'chests' || q.stat === 'cuPuffs' || /^lor[A-Z]/.test(q.stat) ? this.count(q.stat) : (this.stats[q.stat] || 0); }
   // returns the quests that were just finished
   check() {
     const out = [];
