@@ -251,8 +251,8 @@ void main(){vec3 d=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);
     vec3 col=pc*(0.04+1.05*lit)+R*pow(1.0-z,2.5)*(0.15+0.8*lit);
     if(i==2)col+=vec3(1.0,0.35,0.06)*smoothstep(0.03,0.0,abs(e-0.52))*0.9;
     if(i==4)col+=vec3(1.0,0.8,0.4)*step(0.93,h3(floor(m*30.0)))*(1.0-lit)*0.8;
-    float lum=dot(col,vec3(0.3,0.5,0.2));float a=smoothstep(1.0,0.86,r2)*mix(clamp(lum*2.2,0.0,0.85),1.0,uNight)*smoothstep(-0.01,0.06,d.y)*smoothstep(0.995,0.97,s);
-    c=mix(c,col,a);c+=R*0.18*exp(-max(sqrt(r2)-1.0,0.0)*7.0)*step(1.0,r2)*smoothstep(-0.01,0.06,d.y)*(0.3+0.7*uNight);}}
+    float lum=dot(col,vec3(0.3,0.5,0.2));float a=smoothstep(1.0,0.8,r2)*mix(clamp(lum*1.2,0.0,0.22),0.42,uNight)*smoothstep(-0.01,0.06,d.y)*smoothstep(0.995,0.97,s);
+    c=mix(c,col,a);c+=R*0.05*exp(-max(sqrt(r2)-1.0,0.0)*9.0)*step(1.0,r2)*smoothstep(-0.01,0.06,d.y)*(0.3+0.7*uNight);}}
   gl_FragColor=vec4(c,1.0);}`;
 
 // Water: gentle moving waves with flat low-poly facets.
