@@ -412,16 +412,16 @@ function buildLand(gl, st, T, I, idx) {
     for (let k = 0; k < N; k++) { const a = I.dir * 1.57 + k * 0.95, d = 90 + k * 55, r = k === 3 ? 70 : 38 + R(k, 1) * 34; fl.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, y: base + 500 + k * 20, r }); }
     fl.forEach((f, k) => {
       const top = f.y, r = f.r;
-      // each isle's underside is its own shape: a sharp cone, a round bowl, a thin slab or a long dripping stalactite
-      const UNDER = [[[r * 0.97, top - 3], [r * 0.82, top - r * 0.3], [r * 0.52, top - r * 0.65], [r * 0.18, top - r * 1.05], [0.1, top - r * 1.25]],
-        [[r * 0.99, top - 5], [r * 0.92, top - r * 0.22], [r * 0.72, top - r * 0.42], [r * 0.42, top - r * 0.56], [0.1, top - r * 0.6]],
-        [[r, top - r * 0.12], [r * 0.9, top - r * 0.2], [r * 0.5, top - r * 0.26], [0.1, top - r * 0.28]],
-        [[r * 0.95, top - 6], [r * 0.62, top - r * 0.2], [r * 0.56, top - r * 0.55], [r * 0.3, top - r * 0.75], [r * 0.2, top - r * 1.4], [0.1, top - r * 1.9]]][(k + idx) % 4];
-      ringSurf(mb, f.x, f.z, [[0.1, top], [r, top], ...UNDER], 28, (i, q) => i === 0 ? shadeC(grass, 0.94 + R(q, k) * 0.1) : shadeC(rock, 0.8 + R(q, i + k * 9) * 0.25));
-      for (let t = 0; t < 7 && k !== 3; t++) { const a = R(k, t + 5) * 6.28, dd = r * 0.7 * R(t, k + 2); const tx = f.x + Math.cos(a) * dd, tz = f.z + Math.sin(a) * dd, sc = 1.5 + R(t, k) * 1.5; dmb.cyl(tx, top, tz, 0.35 * sc, 0.3 * sc, 3 * sc, 6, C('#6a4a32')); dmb.cone(tx, top + 2.4 * sc, tz, 2.2 * sc, 4.8 * sc, 8, shadeC(grass, 0.75)); }
-      for (let t = 0; t < 5; t++) { const a = R(k, t + 20) * 6.28; dmb.ico(f.x + Math.cos(a) * r * 0.3, UNDER[UNDER.length - 1][1] - 4 - t * 6, f.z + Math.sin(a) * r * 0.3, 4 - t * 0.6, 0, () => shadeC(rock, 0.8)); }
+      floatIsle(mb, dmb, f.x, f.z, top, r, (k + idx) % 4, k * 31 + idx * 7, R, grass, rock);
+      // trees, bushes and boulders: tiered pines, round leafy trees, low bushes (only round the edge of the isle with the cool place)
+      for (let t = 0; t < 11; t++) { const a = R(k, t + 5) * 6.28, dd = r * (k === 3 ? 0.72 + 0.2 * R(t, k + 2) : 0.15 + 0.72 * R(t, k + 2)); const tx = f.x + Math.cos(a) * dd, tz = f.z + Math.sin(a) * dd, y0 = top + 0.15, sc = 1.2 + R(t, k) * 1.4, kind = Math.floor(R(t, k + 60) * 4);
+        if (kind === 0) { dmb.cyl(tx, y0, tz, 0.3 * sc, 0.22 * sc, 2.2 * sc, 6, C('#5a3e2a')); for (let q = 0; q < 3; q++) dmb.cone(tx, y0 + (1.6 + q * 1.5) * sc, tz, (2.4 - q * 0.65) * sc, (2.6 - q * 0.3) * sc, 7, shadeC(C('#3f6b3c'), 0.85 + q * 0.07 + R(t, q) * 0.08)); }
+        else if (kind === 1) { dmb.cyl(tx, y0, tz, 0.32 * sc, 0.24 * sc, 3.2 * sc, 6, C('#6a4a32')); for (let q = 0; q < 3; q++) { const b = q * 2.1 + t; dmb.ico(tx + Math.cos(b) * 0.9 * sc, y0 + (3.6 + R(q, t) * 0.8) * sc, tz + Math.sin(b) * 0.9 * sc, (1.5 + R(t, q + 3) * 0.6) * sc, 1, () => shadeC(grass, 0.72 + R(q, t + 7) * 0.2)); } }
+        else if (kind === 2) dmb.ico(tx, y0 + 0.5 * sc, tz, 1.1 * sc, 1, () => shadeC(grass, 0.68 + R(t, 9) * 0.15));
+        else dmb.ico(tx, y0 + 0.3 * sc, tz, 0.9 * sc, 0, () => shadeC(mixC(rock, hex('#a89a86'), 0.5), 0.8 + R(t, 11) * 0.2)); }
     });
-    for (let k = 0; k < 30; k++) { const a = R(k, 40) * 6.28, d = 80 + R(k, 41) * 400; dmb.ico(cx + Math.cos(a) * d, base + 40 + R(k, 42) * 420, cz + Math.sin(a) * d, 4 + R(k, 43) * 10, 0, () => shadeC(rock, 0.75 + R(k, 44) * 0.3)); }
+    // a scatter of small broken-off isles drifting round the big ones, each with a grassy top and a jagged rock root
+    for (let k = 0; k < 9; k++) { const a = R(k, 40) * 6.28, d = 120 + R(k, 41) * 360; floatIsle(mb, dmb, cx + Math.cos(a) * d, cz + Math.sin(a) * d, base + 380 + R(k, 42) * 220, 9 + R(k, 43) * 14, k % 4, 500 + k * 13 + idx, R, grass, rock); }
     const p0 = [cx, base, cz]; pad(p0, fl[0].y + 8 - base, 'Shooting elevator: up to ' + I.name);
     lift(p0, [[cx, base + 2, cz], [cx, fl[0].y + 8, cz], [fl[0].x, fl[0].y + 8, fl[0].z], [fl[0].x, fl[0].y + 1.5, fl[0].z]]);
     for (let k = 0; k < N; k++) {
@@ -759,6 +759,44 @@ function buildPlace(mb, dmb, kind, L, W, s, R, onCliff) {
 
 // the ground of a landmark island isn't flat: rolling hills, sharp ridges, tall rock pillars and ravines cut down to the water.
 // Kept off the beach, the landmark's own foot and its elevator, so everything you need to walk to stays reachable.
+// one floating isle: a grassy top with a ragged outline, a dirt lip, then a jagged layered rock underside that narrows
+// to a point, with a few rock stalactites and roots hanging off it. shape 0 = deep cone, 1 = bowl, 2 = thin slab, 3 = long drip
+function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
+  const rock = mixC(mixC(rock0, hex('#a89a86'), 0.55), hex('#ffffff'), 0.08), M = 30, P = [R(sd, 1) * 6.28, R(sd, 2) * 6.28, R(sd, 3) * 6.28], dirt = hex('#6b4a32'), dirt2 = hex('#58402c'), band = shadeC(rock, 0.78);
+  const out = i => { const a = i / M * 6.283; return 1 + 0.1 * Math.sin(2 * a + P[0]) + 0.07 * Math.sin(3 * a + P[1]) + 0.045 * Math.sin(5 * a + P[2]) + (R(i, sd + 4) - 0.5) * 0.06; };
+  const D = r * [1.25, 0.62, 0.32, 1.9][shape];
+  // rings: [radius share, depth below the top, kind 0 grass / 1 dirt / 2 rock, how jagged]
+  const S = shape === 1 ? [0.97, 0.9, 0.72, 0.46, 0.2, 0.04] : shape === 2 ? [0.98, 0.9, 0.6, 0.25, 0.03] : shape === 3 ? [0.9, 0.62, 0.48, 0.3, 0.2, 0.1, 0.03] : [0.94, 0.78, 0.58, 0.38, 0.18, 0.04];
+  const rings = [[0, 0.4, 0, 0], [0.35, 0.3, 0, 0.02], [0.7, 0.15, 0, 0.02], [0.97, 0, 0, 0], [1.0, -0.35, 0, 0], [1.02, -1.6, 1, 0.02], [0.99, -4.5, 1, 0.03]];
+  S.forEach((q, j) => rings.push([q, -4.5 - D * (j + 1) / S.length, 2, 0.16]));
+  const V = rings.map(([q, dy, kind, jag], j) => { const row = []; for (let i = 0; i < M; i++) { const a = i / M * 6.283, o = out(i) * q * r * (1 + (R(i * 7 + j, sd + 5) - 0.5) * jag * 2), yy = top + dy + (kind === 2 ? (R(i + j * 31, sd + 6) - 0.5) * D * 0.14 : j > 0 && j < 3 ? (R(i + j * 31, sd + 16) - 0.5) * 0.5 : 0); row.push([x + Math.cos(a) * o, yy, z + Math.sin(a) * o]); } return row; });
+  const colOf = (kind, y, i, j) => kind === 0 ? shadeC(grass, 0.92 + R(i, j + sd) * 0.12) : kind === 1 ? shadeC(j % 2 ? dirt : dirt2, 0.9 + R(i, j + sd + 1) * 0.15)
+    : (c => [c[0], c[1], c[2], 0.991])(shadeC(Math.floor((top - y) / 6 + R(i >> 2, sd + 7) * 0.6) % 3 === 1 ? band : Math.floor((top - y) / 6 + R(i >> 2, sd + 7) * 0.6) % 3 === 2 ? mixC(rock, hex('#b58a62'), 0.25) : rock, 0.8 + R(i * 5 + j, sd + 8) * 0.22));
+  for (let j = 0; j + 1 < V.length; j++) for (let i = 0; i < M; i++) {
+    const a = V[j][i], b = V[j][(i + 1) % M], c = V[j + 1][(i + 1) % M], d = V[j + 1][i], kind = Math.max(rings[j][2], j + 1 < rings.length ? (rings[j + 1][2] === 2 ? 2 : rings[j][2]) : 2);
+    const col = colOf(j <= 3 ? 0 : kind, (a[1] + c[1]) / 2, i, j);
+    if (j === 0) mb.tri(a, c, d, col); else mb.quad(a, b, c, d, col);
+  }
+  const L = V[V.length - 1]; let cxp = 0, czp = 0; for (const p of L) { cxp += p[0]; czp += p[2]; } const tip = [cxp / M, top - 4.5 - D * 1.08, czp / M];
+  for (let i = 0; i < M; i++) mb.tri(L[i], L[(i + 1) % M], tip, colOf(2, tip[1], i, 99));
+  // stalactites of rock hanging from the underside
+  const ns = 2 + Math.floor(R(sd, 9) * 4);
+  for (let t = 0; t < ns; t++) {
+    const j = 8 + Math.floor(R(t, sd + 10) * Math.max(1, S.length - 2)), i = Math.floor(R(t, sd + 11) * M), p = V[Math.min(j, V.length - 1)][i], len = D * (0.25 + R(t, sd + 12) * 0.5), w = r * (0.08 + R(t, sd + 13) * 0.08);
+    const q = [p[0] + (x - p[0]) * 0.15, p[1] + 2, p[2] + (z - p[2]) * 0.15], tp = [q[0] + (R(t, sd + 14) - 0.5) * w, q[1] - len, q[2] + (R(t, sd + 15) - 0.5) * w], six = [];
+    for (let e = 0; e < 6; e++) { const a = e / 6 * 6.283 + t; six.push([q[0] + Math.cos(a) * w * (0.8 + R(e, t + sd) * 0.4), q[1], q[2] + Math.sin(a) * w * (0.8 + R(e, t + sd) * 0.4)]); }
+    for (let e = 0; e < 6; e++) mb.tri(six[e], six[(e + 1) % 6], tp, colOf(2, q[1] - len * 0.5, e, t + 40), true);
+  }
+  // roots and vines hanging over the lip
+  const nr = Math.round(r / 4);
+  for (let t = 0; t < nr; t++) {
+    const i = Math.floor(R(t, sd + 20) * M), p = V[4][i], len = 3 + R(t, sd + 21) * (r * 0.25), wv = 0.25 + R(t, sd + 22) * 0.3, a = i / M * 6.283 + 1.57, ox = Math.cos(a) * wv, oz = Math.sin(a) * wv;
+    const col = R(t, sd + 23) < 0.5 ? hex('#3f5a2e') : hex('#4a3626'), sway = (R(t, sd + 24) - 0.5) * 2, nx = (p[0] - x) / r * 0.6, nz = (p[2] - z) / r * 0.6;
+    let prev = [p[0] + nx, p[1] + 0.5, p[2] + nz];
+    for (let g = 1; g <= 3; g++) { const cur = [p[0] + nx * (1 + g * 0.3) + sway * g * 0.4, p[1] + 0.5 - len * g / 3, p[2] + nz * (1 + g * 0.3) + sway * g * 0.3], w = 1 - g * 0.25;
+      dmb.tri2([prev[0] - ox, prev[1], prev[2] - oz], [prev[0] + ox, prev[1], prev[2] + oz], [cur[0] + ox * w, cur[1], cur[2] + oz * w], col); dmb.tri2([prev[0] - ox, prev[1], prev[2] - oz], [cur[0] + ox * w, cur[1], cur[2] + oz * w], [cur[0] - ox * w, cur[1], cur[2] - oz * w], col); prev = cur; }
+  }
+}
 function landRelief(N, x, z, e, I0, h) {
   if (!I0 || e <= 0.04 || I0.kind === 'special' || I0.kind === 'plaza' || I0.kind === 'hub') return h;
   const r = Math.hypot(x - I0.x, z - I0.z), foot = (I0.LR || 0) * (I0.kind === 'floating' ? 0 : 1.05) + 34;

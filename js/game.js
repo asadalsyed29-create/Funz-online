@@ -607,7 +607,7 @@ class Game {
       SPACE_PLANETS.forEach((P, j) => {
         if (j === k) return;
         const at = spacePlanetAt(j), v = at.map((x, i) => x - me0[i]), dist = Math.hypot(...v);
-        pls.p.set([...toSky(v), Math.max(0.042, Math.min(0.085, P.r / dist * 0.4))], j * 4);
+        pls.p.set([...toSky(v), Math.max(0.03, Math.min(0.06, P.r / dist * 0.3))], j * 4);
         pls.l.set([...toSky(at.map(x => -x)), j], j * 4);
       });
     }

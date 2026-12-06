@@ -39,6 +39,9 @@ const MOODS_PB = {
   volcano: { bpm: 70, root: 52, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 0], lead: 'felt', pad: 'strings', bass: 1, brush: 0.2, dens: 0.3, pulse: 1 },
   night:   { bpm: 54, root: 60, scale: MAJ, prog: [0, 5, 3, 4], lead: 'felt', pad: 'warm', bass: 0.5, brush: 0, dens: 0.2 },
 };
+// The beta music: real instruments (piano, strings, guitar, cello, harp, horn), recorded loops in audio/music/, one per kind of place
+const PB_TRACK = { meadow: 'day', plaza: 'day', beach: 'day', mountain: 'day', desert: 'day', forest: 'forest', swamp: 'forest', snow: 'cold', ocean: 'cold',
+  night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky' };
 const Sound = {
   ctx: null, on: true, music: 0.6, sfx: 0.8, mood: 'meadow', want: 'meadow', bar: 0, step: 0, next: 0, timer: null,
   start() {
@@ -83,6 +86,7 @@ const Sound = {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     // if the game stalled (loading, a heavy frame), don't fire all the missed notes at once: skip them and carry on
     if (this.next < c.currentTime - 0.05) { const sx = 60 / this.M().bpm / 4; while (this.next < c.currentTime + 0.02) { this.next += sx; this.step = (this.step + 1) % 16; if (this.step === 0) this.bar++; } }
+    if (window.NAUTIC_BETA) { this.trackStep(); return; }
     while (this.next < c.currentTime + 1.0) { // notes are booked a second ahead, so a slow frame on the phone can't leave a hole in the music
       if (window.NAUTIC_BETA && MOODS_PB[this.want]) this.play16PB(this.next); else this.play16(this.next); this.next += 60 / this.M().bpm / 4; }
   },
@@ -105,6 +109,19 @@ const Sound = {
       if (M.drip && s === 6 && Math.random() < 0.5) this.drip(t);
     }
     this.step = (s + 1) % 16; if (this.step === 0) this.bar++;
+  },
+  // beta: play the place's recorded loop, crossfading slowly when you move somewhere with a different one
+  trackStep() {
+    const c = this.ctx, name = PB_TRACK[this.want] || 'day'; this.mood = this.want;
+    if (name === this.trackWant || (this.trackFailT && performance.now() - this.trackFailT < 15000)) return; this.trackWant = name; this.tbuf = this.tbuf || {};
+    const go = buf => {
+      if (this.trackWant !== name) return; const t = c.currentTime;
+      if (this.trackNow) { const o = this.trackNow; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0.0001, t + 3.5); try { o.src.stop(t + 3.7); } catch (e) {} }
+      const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0.0001; src.connect(g); g.connect(this.mus);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.15, t + (this.trackNow ? 4 : 2)); src.start(t, this.trackNow ? 0 : 0); this.trackNow = { src, g, name };
+    };
+    if (this.tbuf[name]) return go(this.tbuf[name]);
+    fetch('audio/music/' + name + '.mp3?v=1').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this.tbuf = { [name]: buf }; go(buf); }).catch(() => { this.trackWant = null; this.trackFailT = performance.now(); }); // only the playing loop is kept: decoded music is big
   },
   // a soft dip and rise between moods (it used to cut to silence, which clicked)
   fade(t) { const g = this.bus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.3, t, 0.12); g.setTargetAtTime(1, t + 0.5, 0.5); },
