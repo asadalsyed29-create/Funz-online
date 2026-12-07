@@ -162,3 +162,4 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
   .row { padding: 4px; }
 }
 body.noLeft #left, body.noRight #right { display: none; }
+#loading span { text-align: center; padding: 0 24px; max-width: 460px; line-height: 1.45; }

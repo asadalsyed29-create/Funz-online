@@ -23,7 +23,7 @@ function rayTri(o, d, a, b, c) {
 
 class Game {
   constructor(canvas, overlay, seed, B, region) {
-    this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = canvas; this.ov = overlay; this.o = overlay.getContext('2d');
+    this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = this.gfx.canvas || canvas; this.ov = overlay; this.o = overlay.getContext('2d');
     this.region = region || null; REGION_NOW = this.region;
     this.T = new Terrain(region ? REGIONS[region].seed : seed, region ? REGIONS[region].theme : null); this.St = new Structures(this.T); this.B = B;
     this.chunks = new Map(); this.models = new Map(); this.itemModels = {}; this.creatureModels = {};

@@ -360,6 +360,10 @@ function makeGfx(canvas, quality) {
   let old = /[?&]engine=old/.test(location.search); try { old = old || localStorage.getItem('funz.engine') === 'old@' + window.FUNZ_VERSION; } catch (e) {}
   if (window.THREE && !old) {
     try { return new GL3(canvas, { quality }); } catch (e) { console.warn('Three.js engine failed, using the old one', e); }
+    // the failed try may have kept a WebGL 2 context on this canvas, which blocks a WebGL 1 one: use a fresh canvas
+    try { return new GL(canvas); } catch (e) {
+      const c = canvas.cloneNode(false); if (canvas.parentNode) canvas.replaceWith(c); return new GL(c);
+    }
   }
   return new GL(canvas);
 }
