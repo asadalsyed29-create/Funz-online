@@ -8,6 +8,70 @@ const STATION_DECKS = [
   { key: 'greenhouse', name: 'Greenhouse', col: '#7aff8a', floor: '#5a4e3e', rooms: ['greenhouse', 'orchard', 'hydro', 'seedlab', 'flowers'], front: 'garden' },
   { key: 'living', name: 'Living', col: '#ffb0e0', floor: '#5e5068', rooms: ['quarters', 'mess', 'galley', 'lounge', 'gym'], front: 'observe' },
 ];
+// every mothership has its own theme: its own decks, colours, rooms and big front rooms (bottom deck first).
+// A deck: [name, colour, floor colour, five rooms, the big room at the front]; a room is a kind of room, or [kind, its own name].
+const STATION_THEMES = {
+  ark: [ // the garden ark: a ship that carries a whole countryside
+    ['Roots', '#9ad86a', '#4e4436', [['hydro', 'Root tanks'], ['coolant', 'Water pumps'], ['storage', 'Soil store'], ['tools', 'Garden tools'], ['fuel', 'Nutrient tanks']], ['garden', 'Fern dome']],
+    ['Orchard', '#ffb04a', '#5a4a36', [['orchard', 'Apple grove'], ['orchard', 'Pear grove'], ['flowers', 'Blossom walk'], ['seedlab', 'Grafting lab'], ['galley', 'Juice press']], ['garden', 'Orchard dome']],
+    ['Command', '#5ad8ff', '#3e4656', [['maproom', 'Star charts'], 'comms', 'captain', ['greenhouse', 'Herb room'], 'briefing'], 'bridge'],
+    ['Greenhouse', '#7aff8a', '#5a4e3e', [['greenhouse', 'Vegetable house'], ['greenhouse', 'Tomato house'], 'hydro', 'flowers', 'seedlab'], ['garden', 'Garden dome']],
+    ['Canopy', '#ffe27a', '#5e5640', [['quarters', "Gardeners' rooms"], 'mess', ['lounge', 'Sun lounge'], ['flowers', 'Butterfly room'], ['orchard', 'Lemon grove']], ['observe', 'Sky deck']]],
+  bastion: [ // a flying fortress town
+    ['Docks', '#e8b030', '#5a5c62', ['dock', ['dock', 'Second dock'], 'cargo', 'fuel', 'workshop'], 'hangarbay'],
+    ['Engines', '#ff8a3a', '#4e4a4a', ['engine', 'power', 'coolant', 'control', 'tools'], 'reactor'],
+    ['Command', '#5ad8ff', '#3e4656', [['maproom', 'War room'], 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Barracks', '#e85a4a', '#4a4248', [['quarters', 'Barracks'], ['gym', 'Training hall'], 'mess', ['security', 'Armory'], 'galley'], ['observe', 'Watchtower']],
+    ['Market', '#ffd27a', '#5a4a3a', [['storage', 'Market stalls'], ['galley', 'Food stalls'], ['lounge', 'Tavern'], ['cargo', 'Trade hold'], ['flowers', 'Courtyard']], ['garden', 'Town square']]],
+  halcyon: [ // a peaceful cruise liner
+    ['Service', '#a8b8c8', '#4e5258', [['galley', 'Kitchens'], ['storage', 'Linen room'], 'fuel', 'engine', ['tools', 'Repairs']], 'reactor'],
+    ['Spa', '#9ae8ff', '#4a5a66', [['lounge', 'Spa lounge'], ['gym', 'Pool hall'], ['flowers', 'Rose garden'], ['hydro', 'Mint garden'], ['lounge', 'Tea room']], ['garden', 'Spa garden']],
+    ['Command', '#5ad8ff', '#3e4656', ['maproom', 'comms', 'captain', 'security', ['briefing', 'Purser']], 'bridge'],
+    ['Promenade', '#ffb0e0', '#5e5068', [['lounge', 'Ballroom'], ['mess', 'Grand dining'], ['lounge', 'Arcade'], ['flowers', 'Winter garden'], ['galley', 'Ice cream bar']], ['observe', 'Promenade']],
+    ['Suites', '#e8d8ff', '#56506a', [['quarters', 'Suites'], ['quarters', 'Cabins'], ['lounge', 'Library'], ['gym', 'Fitness room'], ['orchard', 'Palm court']], ['observe', 'Sun deck']]],
+  colossus: [ // a warship built round a forge
+    ['Foundry', '#ff7a3a', '#4a4440', [['workshop', 'Foundry'], ['fuel', 'Ore bins'], 'tools', ['power', 'Smelters'], ['cargo', 'Metal store']], ['hangarbay', 'Launch bay']],
+    ['Drives', '#ff5a3a', '#463e3e', [['engine', 'Main drive'], ['engine', 'Side drive'], 'coolant', 'power', 'control'], 'reactor'],
+    ['Command', '#5ad8ff', '#3e4656', [['maproom', 'War room'], 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Crew', '#e8c040', '#4a4a50', ['quarters', 'mess', 'galley', 'gym', ['security', 'Armory']], ['observe', 'Gun deck']],
+    ['Tactics', '#e85a5a', '#3e3e46', [['security', 'Brig'], ['briefing', 'Battle room'], ['maproom', 'Target room'], ['comms', 'Signals'], ['storage', 'Ammo store']], ['observe', 'Lookout']]],
+  eclipse: [ // a flying observatory and science ship
+    ['Labs', '#8ae8ff', '#40505a', [['seedlab', 'Bio lab'], ['control', 'Physics lab'], ['power', 'Energy lab'], 'tools', ['storage', 'Samples']], ['reactor', 'Fusion core']],
+    ['Observatory', '#c8a8ff', '#3e3a56', [['maproom', 'Planetarium'], ['maproom', 'Star map room'], ['comms', 'Radio room'], ['briefing', 'Lecture hall'], ['lounge', 'Reading room']], ['observe', 'Telescope deck']],
+    ['Command', '#5ad8ff', '#3e4656', ['maproom', 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Living', '#ffb0e0', '#5e5068', [['quarters', 'Scientists'], 'mess', 'galley', 'lounge', 'gym'], ['observe', 'Eclipse window']],
+    ['Sun garden', '#ffe14a', '#5a5236', ['greenhouse', 'flowers', 'hydro', 'orchard', ['lounge', 'Sun lounge']], ['garden', 'Sun dome']]],
+  hive: [ // a honey ship: vats, flower fields and a bakery
+    ['Honey vats', '#ffc030', '#5a4a30', [['fuel', 'Honey vats'], ['coolant', 'Wax melters'], ['cargo', 'Jar store'], 'storage', 'tools'], ['hangarbay', 'Pollen dock']],
+    ['Hive core', '#ff9a30', '#4e4232', ['engine', 'power', 'control', ['coolant', 'Pollen pumps'], 'tools'], ['reactor', 'Hive core']],
+    ['Command', '#5ad8ff', '#3e4656', ['maproom', 'comms', ['captain', "Queen's room"], 'security', 'briefing'], 'bridge'],
+    ['Flower fields', '#ffe86a', '#4e5a36', [['flowers', 'Clover field'], ['flowers', 'Lavender field'], 'orchard', ['greenhouse', 'Nectar house'], ['seedlab', 'Pollen lab']], ['garden', 'Meadow dome']],
+    ['Cells', '#ffd890', '#5a5040', [['quarters', 'Cells'], 'mess', ['galley', 'Bakery'], 'lounge', 'gym'], ['observe', 'Honey window']]],
+  starwhale: [ // an ocean ship: tanks, kelp and an aquarium
+    ['Tanks', '#5ad8ff', '#344a56', [['coolant', 'Sea pumps'], ['hydro', 'Kelp farm'], ['storage', 'Net store'], 'fuel', 'tools'], ['garden', 'Reef dome']],
+    ['Engines', '#7ab8ff', '#3a4652', ['engine', 'power', 'coolant', 'control', 'tools'], 'reactor'],
+    ['Command', '#5ad8ff', '#3e4656', [['maproom', 'Sea charts'], 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Aquarium', '#4ae8d8', '#2e4a52', [['lounge', 'Aquarium'], ['hydro', 'Kelp beds'], ['greenhouse', 'Sea plants'], ['seedlab', 'Marine lab'], ['flowers', 'Coral garden']], ['garden', 'Lagoon']],
+    ['Living', '#9ad8ff', '#3e4e62', ['quarters', 'mess', 'galley', 'lounge', 'gym'], ['observe', 'Whale watch']]],
+  monolith: [ // a dark vault of strange things
+    ['Vaults', '#c07aff', '#2a2830', [['storage', 'Vault one'], ['storage', 'Vault two'], 'security', ['cargo', 'Relic hold'], 'tools'], ['reactor', 'Crystal core']],
+    ['Power', '#a05aff', '#2e2a36', [['power', 'Pulse room'], ['power', 'Beam room'], 'control', 'coolant', 'engine'], ['reactor', 'Void engine']],
+    ['Command', '#c07aff', '#302c3a', ['maproom', 'comms', 'captain', 'security', ['briefing', 'Council room']], 'bridge'],
+    ['Archive', '#d8a8ff', '#2e2a36', [['storage', 'Archive'], ['maproom', 'Glyph room'], ['comms', 'Signal room'], ['seedlab', 'Crystal lab'], ['briefing', 'Study hall']], ['observe', 'Dark window']],
+    ['Living', '#e0c8ff', '#3a3444', ['quarters', 'mess', 'galley', 'lounge', 'gym'], ['garden', 'Night garden']]],
+  seraph: [ // a calm white ship of music and sky gardens
+    ['Hangar', '#f0e8ff', '#56566a', ['cargo', 'workshop', 'storage', 'fuel', 'dock'], 'hangarbay'],
+    ['Reactor', '#ffd8f0', '#4e4a5a', ['engine', 'power', 'coolant', 'control', 'tools'], 'reactor'],
+    ['Command', '#c8a8f0', '#4a4660', ['maproom', 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Sky gardens', '#ffffff', '#5a5a66', [['flowers', 'Cloud garden'], 'orchard', 'greenhouse', ['lounge', 'Music hall'], ['flowers', 'White roses']], ['garden', 'Halo garden']],
+    ['Living', '#e8d8ff', '#56506a', ['quarters', 'mess', 'galley', ['lounge', 'Choir room'], 'gym'], ['observe', 'Sky window']]],
+  gyre: [ // a spiral city on the move
+    ['Spiral dock', '#ffcf7a', '#4e525a', ['dock', ['dock', 'Ferry dock'], 'cargo', 'fuel', 'workshop'], 'hangarbay'],
+    ['Engines', '#ff9a4a', '#4a4646', ['engine', 'power', 'coolant', 'control', 'tools'], 'reactor'],
+    ['Command', '#5ad8ff', '#3e4656', ['maproom', 'comms', 'captain', 'security', 'briefing'], 'bridge'],
+    ['Habitat', '#9ad8ff', '#4a5260', [['quarters', 'Apartments'], 'mess', 'galley', ['lounge', 'Cafe'], 'gym'], ['garden', 'City park']],
+    ['Fun deck', '#ff7ad8', '#4e4060', [['lounge', 'Arcade'], ['gym', 'Sports hall'], ['flowers', 'Park'], ['galley', 'Food court'], ['briefing', 'Cinema']], ['observe', 'Spiral view']]],
+};
 const ROOM_TITLE = { cargo: 'Cargo hold', workshop: 'Workshop', storage: 'Storage', fuel: 'Fuel depot', dock: 'Shuttle dock', engine: 'Engine room', power: 'Power room',
   coolant: 'Coolant pumps', control: 'Reactor control', tools: 'Tool store', maproom: 'Map room', comms: 'Comms', captain: "Captain's room", security: 'Security',
   briefing: 'Briefing room', greenhouse: 'Greenhouse', orchard: 'Orchard', hydro: 'Hydroponics', seedlab: 'Seed lab', flowers: 'Flower house', quarters: 'Quarters',
@@ -17,17 +81,18 @@ const ST_P = 7, ST_HD = 6.4, ST_HW = 3; // deck pitch, room height, half the hal
 
 // works out where everything goes; called by shipDesign for ships that live in space
 function stationLayout(D) {
-  const L = D.L, N = STATION_DECKS.length, cx0 = D.x0 + L * (D.S.shape === 'saucer' ? 0.5 : 0.48), Lc = 140, X0 = cx0 - Lc / 2, X1 = X0 + Lc;
+  const TH = (STATION_THEMES[D.id] || STATION_DECKS.map(d => [d.name, d.col, d.floor, d.rooms, d.front])).map(([name, col, floor, rooms, front]) => ({ name, col, floor, rooms: rooms.map(r => Array.isArray(r) ? r : [r, ROOM_TITLE[r]]), front: Array.isArray(front) ? front[0] : front, frontTitle: Array.isArray(front) ? front[1] : ROOM_TITLE[front] }));
+  const L = D.L, N = TH.length, cx0 = D.x0 + L * (D.S.shape === 'saucer' ? 0.5 : 0.48), Lc = 140, X0 = cx0 - Lc / 2, X1 = X0 + Lc;
   const yc = D.S.shape === 'saucer' ? 0 : D.at(cx0).yc, f0 = yc - N * ST_P / 2;
   let W = 18; for (const x of [X0, cx0, X1]) for (const y of [f0, f0 + N * ST_P]) W = Math.min(W, D.halfW(x, y) - 2);
   W = Math.max(9, Math.floor(W));
   D.station = { X0, X1, W, N, f0 }; D.f = f0; D.h = N * ST_P - (ST_P - ST_HD); D.xa = X0; D.xb = X1; D.W = () => W; D.ws = [[X0, W], [X1, W]];
-  D.decks = STATION_DECKS.map((d, k) => ({ ...d, f: f0 + k * ST_P, h: ST_HD, n: k }));
+  D.cmdDeck = Math.max(0, TH.findIndex(d => d.front === 'bridge')); D.decks = TH.map((d, k) => ({ ...d, f: f0 + k * ST_P, h: ST_HD, n: k }));
   const xm = (X0 + 30 + X1 - 24) / 2, rooms = [];
   D.decks.forEach((dk, k) => {
-    const add = (type, x0, x1, side, extra) => rooms.push({ type, title: ROOM_TITLE[type], deck: k, x0, x1, side, ...extra });
+    const add = (type, x0, x1, side, extra) => rooms.push({ type: Array.isArray(type) ? type[0] : type, title: Array.isArray(type) ? type[1] : ROOM_TITLE[type], deck: k, x0, x1, side, ...extra });
     add('stairs', X0, X0 + 20, 0, { full: true }); add('airlock', X0 + 20, X0 + 30, -1); add('airlock', X0 + 20, X0 + 30, 1);
-    add(dk.front, X1 - 24, X1, 0, { full: true }); add('lifts', xm - 8, xm + 8, -1);
+    add([dk.front, dk.frontTitle], X1 - 24, X1, 0, { full: true }); add('lifts', xm - 8, xm + 8, -1);
     const R = dk.rooms; add(R[0], X0 + 30, xm - 8, -1); add(R[1], xm + 8, X1 - 24, -1);
     const b = (X1 - 24 - (X0 + 30)) / 3; for (let j = 0; j < 3; j++) add(R[2 + j], X0 + 30 + b * j, X0 + 30 + b * (j + 1), 1);
   });
@@ -35,9 +100,9 @@ function stationLayout(D) {
   D.lifts = { x0: xm - 8, x1: xm + 8, lanes: D.decks.map((d, j) => xm - 6 + j * 3), z0: -(ST_HW + 2.2), z1: -(W - 2.6), zs: -(W - 1.3) };
   // airlocks on both sides of every deck; the one on the Command deck (left side) is the main door with the ramp
   const hzAt = (x, f, h) => { let m = 0; for (let k = 0; k <= 8; k++) m = Math.max(m, D.halfW(x, f + h * k / 8)); return m + 0.05; };
-  D.openings = []; for (const dk of D.decks) for (const s of [-1, 1]) { const x = X0 + 25, h = 3.2; D.openings.push({ x, w: 1.6, f: dk.f, h, side: s, z: s * W, hz: s * Math.max(W + 0.6, hzAt(x, dk.f, h)), main: dk.n === 2 && s < 0 }); }
+  D.openings = []; for (const dk of D.decks) for (const s of [-1, 1]) { const x = X0 + 25, h = 3.2; D.openings.push({ x, w: 1.6, f: dk.f, h, side: s, z: s * W, hz: s * Math.max(W + 0.6, hzAt(x, dk.f, h)), main: dk.n === D.cmdDeck && s < 0 }); }
   const m = D.openings.find(o => o.main); D.door = { x: m.x, w: m.w, h: m.h, z: m.z, hz: m.hz, f: m.f };
-  const cmd = D.decks[2]; D.seat = [X1 - 9, cmd.f, 0]; D.spawn = [xm, cmd.f + 1, 2]; D.windows = [];
+  const cmd = D.decks[D.cmdDeck]; D.seat = [X1 - 9, cmd.f, 0]; D.spawn = [xm, cmd.f + 1, 2]; D.windows = [];
   D.lights = rooms.filter(r => r.type !== 'airlock').map(r => { const dk = D.decks[r.deck], z = r.full ? 0 : r.side * (ST_HW + W) / 2;
     return { p: [(r.x0 + r.x1) / 2, dk.f + ST_HD - 0.6, z], r: Math.max(20, (r.x1 - r.x0) * 1.1), c: r.type === 'reactor' ? [1, 0.6, 0.3] : r.type === 'garden' || r.type === 'greenhouse' ? [0.85, 1, 0.8] : [0.9, 0.95, 1] }; });
   for (const dk of D.decks) for (let x = X0 + 26; x < X1 - 26; x += 16) D.lights.push({ p: [x, dk.f + ST_HD - 0.5, 0], r: 10, c: [0.45, 0.47, 0.5] }); // the hallways
@@ -58,7 +123,7 @@ function shipStation(gl, id) {
   const D = shipDesign(id), S = D.S, { X0, X1, W, N } = D.station, c1 = hex(S.c1), c2 = hex(S.c2), c3 = hex(S.c3), C = h => hex(h);
   const fm = new MeshBuilder(), wm = new MeshBuilder(), dm = new MeshBuilder(), gm = new MeshBuilder(), bm = new MeshBuilder(), col = new MeshBuilder().collect();
   for (const m of [fm, wm, dm, gm, bm]) m.lowpoly = false;
-  const wallC = mixC(hex('#dfe3e8'), c1, 0.1), wallD = mixC(hex('#a8aeb8'), c1, 0.15), ceilC = hex('#e4e6ea'), white = glowC([1, 0.97, 0.9, 1]);
+  const WB0 = { monolith: '#3e3846', colossus: '#9a948c', hive: '#ecdcaa', starwhale: '#c4e2ee', ark: '#e2ecd4', bastion: '#bcb2a4', halcyon: '#f6f2ea', eclipse: '#d4d8ec', seraph: '#faf8fe' }[id] || '#dfe3e8', wallC = mixC(hex(WB0), c1, 0.06), wallD = shadeC(wallC, 0.78), ceilC = hex('#e4e6ea'), white = glowC([1, 0.97, 0.9, 1]);
   const solid = fn => { fn(dm); fn(col); }, SB = (x0, y0, z0, x1, y1, z1, c) => { dm.box(x0, y0, z0, x1, y1, z1, c); col.box(x0, y0, z0, x1, y1, z1, c); };
   const WB = (x0, y0, z0, x1, y1, z1, c = wallC) => { wm.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), c); col.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), c); };
   const rects = (hole, z0 = -W, z1 = W) => { if (!hole) return [[X0, z0, X1, z1]]; const [hx0, hz0, hx1, hz1] = hole; return [[X0, z0, hx0, z1], [hx1, z0, X1, z1], [hx0, z0, hx1, hz0], [hx0, hz1, hx1, z1]].filter(r => r[2] - r[0] > 0.01 && r[3] - r[1] > 0.01); };
@@ -98,13 +163,13 @@ function shipStation(gl, id) {
     // the big room at the front: a wall across with a wide opening off the hallway
     for (const s of [-1, 1]) WB(hx1 - 0.15, f, Math.min(s * (ST_HW + 0.25), s * W), hx1 + 0.15, top, Math.max(s * (ST_HW + 0.25), s * W));
     WB(hx1 - 0.15, f + 4.2, -ST_HW - 0.25, hx1 + 0.15, top, ST_HW + 0.25);
-    signText(gm, ROOM_TITLE[dk.front], [hx1 - 0.17, f + 5.05, 0], [-1, 0, 0], 0.08, glowC(dc), SHC.black);
+    signText(gm, dk.frontTitle, [hx1 - 0.17, f + 5.05, 0], [-1, 0, 0], 0.08, glowC(dc), SHC.black);
     room(D.rooms.find(r => r.deck === k && r.type === dk.front), dk);
     stairs(k, dk);
     for (const s of [-1, 1]) airlock(s, dk);
   }
   // things you placed yourself (each keeps the deck it was put on)
-  for (const [k, x, z, r, y] of cabinDecor(id)) { const d = DECOR[k], cx = Math.max(X0 + 0.5, Math.min(X1 - 0.5, x)), cz = Math.max(-W + 0.4, Math.min(W - 0.4, z)), fy = shipFloorAt(D, y ?? D.decks[2].f + 1);
+  for (const [k, x, z, r, y] of cabinDecor(id)) { const d = DECOR[k], cx = Math.max(X0 + 0.5, Math.min(X1 - 0.5, x)), cz = Math.max(-W + 0.4, Math.min(W - 0.4, z)), fy = shipFloorAt(D, y ?? D.decks[D.cmdDeck].f + 1);
     dm.push([cx, fy, cz], M4.rotY(r || 0)); d.f(dm, h => hex(h)); dm.pop();
     if (DECOR_SOLID(k)) { col.push([cx, fy, cz], M4.rotY(r || 0)); col.box(-d.b[0], 0, -d.b[1], d.b[0], d.b[2], d.b[1], SHC.dark); col.pop(); } }
   shipNoFlat(col.tris);
@@ -186,7 +251,7 @@ function shipStation(gl, id) {
         box(Lr * 0.45 - 1.4, 0, Dp * 0.3 - 0.6, Lr * 0.45 + 1.4, 0.8, Dp * 0.3 + 0.6, C('#6a4a32')); deco('chair', Lr * 0.45, Dp * 0.3 + 1.2, 0); deco('trophy', Lr - 1.2, 4.6); deco('poster', Lr * 0.7, Dp - 0.05, Math.PI); deco('tank', Lr * 0.2, Dp - 0.6, Math.PI); }
       else if (t === 'security') { for (let a = 1.2; a < Lr * 0.4; a += 1.1) box(a - 0.5, 0, Dp - 0.8, a + 0.5, 2.1, Dp - 0.1, C('#4a5a6a')); for (let q = 0; q < 3; q++) { const a0 = Lr * 0.55 + q * 3; box(a0, 0, Dp - 3, a0 + 0.1, ST_HD, Dp, SHC.steel); for (let z = Dp - 2.9; z < Dp; z += 0.35) dm.cyl(a0 + 0.05, 0, z, 0.03, 0.03, 3, 6, SHC.steel); }
         box(Lr * 0.3 - 1.5, 0, 5, Lr * 0.3 + 1.5, 0.95, 6, SHC.dark); for (let q = 0; q < 6; q++) { box(Lr * 0.3 - 1.5 + q * 0.5, 2, 3.8, Lr * 0.3 - 1.05 + q * 0.5, 2.35, 3.85, SHC.black, false); glow(Lr * 0.3 - 1.48 + q * 0.5, 2.02, 3.79, Lr * 0.3 - 1.07 + q * 0.5, 2.33, 3.8, [0.3, 0.7, 1, 1]); } deco('chair', Lr * 0.3, 6.8, Math.PI); }
-      else if (t === 'briefing') { box(1, 1.2, Dp - 0.15, Lr - 1, 4.4, Dp - 0.05, SHC.black, false); glow(1.2, 1.4, Dp - 0.16, Lr - 1.2, 4.2, Dp - 0.15, [0.15, 0.3, 0.5, 1]); signText(gm, ROOM_TITLE.briefing, [Lr / 2, 3.6, Dp - 0.2], [0, 0, -1], 0.07, glowC([1, 1, 1, 1]));
+      else if (t === 'briefing') { box(1, 1.2, Dp - 0.15, Lr - 1, 4.4, Dp - 0.05, SHC.black, false); glow(1.2, 1.4, Dp - 0.16, Lr - 1.2, 4.2, Dp - 0.15, [0.15, 0.3, 0.5, 1]); signText(gm, r.title, [Lr / 2, 3.6, Dp - 0.2], [0, 0, -1], 0.07, glowC([1, 1, 1, 1]));
         box(Lr / 2 - 0.5, 0, Dp - 2.6, Lr / 2 + 0.5, 1.1, Dp - 2, C('#6a4a32')); for (let b = 4.5; b < Dp - 4; b += 1.6) for (let a = 2; a < Lr - 2; a += 1.2) if (clear(a, b, 0.4)) deco('chair', a, b, Math.PI); }
       else if (t === 'greenhouse' || t === 'hydro' || t === 'flowers' || t === 'orchard' || t === 'seedlab') {
         dm.box(0.2, 0.002, 0.2, Lr - 0.2, 0.012, Dp - 0.2, t === 'orchard' || t === 'flowers' ? C('#4a8a3a') : C('#5a4a36'), false, true);
@@ -256,7 +321,7 @@ function shipStation(gl, id) {
       for (let k = 0; k < 14; k++) { const g = k / 14 * 6.283 + 0.2, rr = 7 + (k % 3) * 1.6, x = mid + Math.cos(g) * rr * 0.9, z = Math.sin(g) * Math.min(rr, W - 2.5); if (x < x0 + 1.5 || x > x1 - 1.5) continue; leafyTree(dm, x, f, z, 0.75 + (k % 4) * 0.08, ['#4f9e48', '#6ab04a', '#3e8a52'][k % 3], k * 0.37, k % 3 === 0 ? { fruit: '#ffb03a' } : {}); col.box(x - 0.5, f, z - 0.5, x + 0.5, f + 3, z + 0.5, SHC.dark); }
       for (const s of [-1, 1]) deco('bench', mid, s * 5.5, s > 0 ? Math.PI : 0); for (let k = 0; k < 30; k++) { const x = x0 + 1 + (Math.sin(k * 7.1) * 0.5 + 0.5) * (x1 - x0 - 2), z = (Math.sin(k * 3.3) * 0.5 + 0.5) * (2 * W - 4) - W + 2; if (Math.hypot(x - mid, z) < 5) continue; dm.sph([x, f + 0.15, z], 0.14, 6, C(['#ff6a8a', '#ffd24a', '#b88aff', '#ffffff'][k % 4]), 0.2); } }
     else if (t === 'reactor') { const R0 = Math.min(5, W * 0.3); dm.cyl(mid, f, 0, R0 + 1.5, R0 + 1.5, 0.5, 32, SHC.dark); col.cyl(mid, f, 0, R0 + 0.5, R0 + 0.5, ST_HD, 20, SHC.dark);
-      dm.cyl(mid, f + 0.5, 0, R0, R0, ST_HD - 0.5, 28, [0.7, 0.85, 1, 0.25], false); gm.cyl(mid, f + 0.5, 0, R0 * 0.45, R0 * 0.45, ST_HD - 0.5, 20, glowC([1, 0.55, 0.2, 1]), false); for (let y = 0.9; y < ST_HD; y += 0.9) dm.tor([mid, f + y, 0], R0 + 0.05, 0.12, 40, 6, SHC.steel);
+      dm.cyl(mid, f + 0.5, 0, R0, R0, ST_HD - 0.5, 28, [0.7, 0.85, 1, 0.25], false); gm.cyl(mid, f + 0.5, 0, R0 * 0.45, R0 * 0.45, ST_HD - 0.5, 20, glowC(dk.name === 'Reactor' || dk.name === 'Engines' || dk.name === 'Drives' ? [1, 0.55, 0.2, 1] : mixC(dc, [1, 1, 1, 1], 0.2)), false); for (let y = 0.9; y < ST_HD; y += 0.9) dm.tor([mid, f + y, 0], R0 + 0.05, 0.12, 40, 6, SHC.steel);
       for (let k = 0; k < 8; k++) { const g = k / 8 * 6.283; dm.caps([mid + Math.cos(g) * (R0 + 0.2), f + 1, Math.sin(g) * (R0 + 0.2)], [mid + Math.cos(g) * (W - 1), f + 1, Math.sin(g) * (W - 1)], 0.3, 0.3, 8, k % 2 ? SHC.warn : SHC.steel); }
       dm.tor([mid, f + 0.02, 0], R0 + 2.2, 0.08, 40, 4, SHC.warn); for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { const x = mid - 6 + j * 6, z = s * (W - 1.6); box(x - 1.2, 0, z - 0.6, x + 1.2, 1, z + 0.6, SHC.dark); glow(x - 1, 1.0, z - 0.4, x + 1, 1.02, z + 0.4, [1, 0.6, 0.3, 1]); } }
     else if (t === 'hangarbay') { for (const s of [-1, 1]) { const z = s * W * 0.45, x = mid; dm.cyl(x, f + 0.006, z, 6, 6, 0.01, 32, SHC.warn, false); dm.cyl(x, f + 0.01, z, 5.7, 5.7, 0.01, 32, hex(dk.floor), false); dm.push([x, f + 1.6, z], M4.rotY(s * 0.2), 0.8); DECOR_SHUTTLE(dm, s > 0 ? c2 : c1, s > 0 ? c1 : c2); dm.pop(); col.box(x - 5, f, z - 2.3, x + 5, f + 3, z + 2.3, c1); }
