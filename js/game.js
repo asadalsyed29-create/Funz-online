@@ -596,6 +596,7 @@ class Game {
     if (RL) { zen = RL.zen; hor = RL.hor; fog = RL.fog; fogD = RL.fogD; amb = RL.amb; gnd = RL.amb.map(v => v * 0.5); sunC = RL.sunC; night = RL.stars ? 1 : 0; }
     if (window.NAUTIC_GC && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
+    else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
     const proj = M4.persp(this.fov, this.w / this.h, 0.25, 8000), view = M4.lookAt(c.eye, c.target, [0, 1, 0]);
     this.vp = M4.mul(proj, view);
@@ -637,7 +638,7 @@ class Game {
     if (this.cave) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
     if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
-    const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
+    const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
     L.slice(0, this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
     const tanY = Math.tan(this.fov / 2);
     G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk), pls });
@@ -915,7 +916,7 @@ class Game {
     if (!st.inside) { G.mat(0, 0.22, sp); G.tex(22); G.draw(X.body, SM); }
     G.mat(0, 0.2, sp * 0.8); G.tex(22); G.draw(X.parts, SM);
     if ((st.legs ?? 0) > 0.01) G.draw(X.legs, M4.mul(SM, M4.model([0, (1 - st.legs) * (D.legH + 0.5), 0])));
-    const RM = M4.mul(SM, M4.model([D.door.x, D.f, D.door.hz - 0.15], M4.rotX(st.ramp ?? Math.PI / 2)));
+    const RM = M4.mul(SM, M4.model([D.door.x, D.door.f ?? D.f, D.door.hz - 0.15], M4.rotX(st.ramp ?? D.rampShut ?? Math.PI / 2)));
     G.draw(X.ramp, RM); if (st.ext > 0.05) { const em = this.rigFor('shipre:' + id + ':' + Math.round(st.ext), g => shipRampExt(g, D, D.S, Math.round(st.ext))); G.draw(em, M4.mul(RM, M4.model([0, 0, -D.ramp + 0.2]))); }
     G.tex(0); G.mat(0, 0.1, 1.2);
     if (!st.inside) G.draw(X.glass, SM);
@@ -925,6 +926,7 @@ class Game {
       const I = this.rigFor('shipi:' + id + ':' + (st.ver || 0), g => shipInterior(g, id));
       G.mat(0, 0.05, 0.35); G.tex(23); G.draw(I.floor, SM); G.tex(22); G.mat(0, 0.05, 0.25); G.draw(I.walls, SM);
       G.tex(0); G.mat(1, 0.15, 0.3); G.draw(I.deco, SM); G.mat(0, 0, 0); G.draw(I.glow, SM, 1, null, 1);
+      if (I.belt) G.draw(I.belt, M4.mul(SM, M4.model([0, 0, -((t * 1.4) % 1)])), 1, null, 1); // the conveyor chevrons slide toward the lift shafts
     }
     if (st.thr > 0.02 && !st.inside) { (this.plumes || (this.plumes = [])); const f = 0.85 + 0.15 * Math.sin(t * 40 + id.length);
       for (const [x, y, z, r] of D.eng) this.plumes.push([M4.mul(SM, M4.model([x - r * 1.05, y, z], null, [r * (2 + st.thr * 7) * f, r * 0.95, r * 0.95])), 0.35 + st.thr * 0.5]); }
@@ -933,7 +935,7 @@ class Game {
   // a picture of a ship for the hangar: drawn on its own, turned by yaw, into a canvas (null on the old engine)
   // let go of a ship's model (the hangar pictures would otherwise keep every ship in memory, which phones can't hold)
   dropShip(id) {
-    if (window.Flight && Flight.ship && Flight.ship.id === id) return;
+    if (typeof Flight !== 'undefined' && Flight.ship && Flight.ship.id === id) return;
     for (const p of (this.lastPlayers || [])) if (p && p.ship === id) return;
     for (const k of [...this.models.keys()]) if (k === 'shipx:' + id || k.startsWith('shipre:' + id + ':') || k.startsWith('shipi:' + id + ':')) {
       const X = this.models.get(k); this.models.delete(k); if (X && X.n !== undefined) this.gfx.free(X); else if (X) for (const m of Object.values(X)) if (m && typeof m === 'object' && 'n' in m) this.gfx.free(m);
@@ -946,7 +948,7 @@ class Game {
     const tg = [0, (D.top + D.bottom - D.rest) * 0.3, 0], eye = [tg[0] + Math.cos(yaw) * Math.cos(pitch) * dist, tg[1] + Math.sin(pitch) * dist, tg[2] + Math.sin(yaw) * Math.cos(pitch) * dist];
     const proj = M4.persp(0.72, w / h, Math.max(0.3, dist - r * 3), dist + r * 3), view = M4.lookAt(eye, tg, [0, 1, 0]), lp = new Float32Array(32), lc = new Float32Array(24);
     const S = { ...G.S, proj, view, vp: M4.mul(proj, view), eye, focus: tg, sun: [0.42, 0.78, 0.46], sunC: [1.25, 1.2, 1.1], sky: [0.5, 0.55, 0.66], ground: [0.22, 0.22, 0.26], fog: [0.07, 0.09, 0.13], fogD: 0, lp, lc, night: 0, shadows: false };
-    G.begin(S); G.clear([0.07, 0.085, 0.12]); G.fog(0); this.drawShipV2(M4.model([0, -D.rest, 0]), id, { legs: 1, ramp: Math.PI / 2, thr: 0 }); this.plumes = [];
+    G.begin(S); G.clear([0.07, 0.085, 0.12]); G.fog(0); this.drawShipV2(M4.model([0, -D.rest, 0]), id, { legs: 1, ramp: D.rampShut ?? Math.PI / 2, thr: 0 }); this.plumes = [];
     G.target = this.snapRT; G.end(); G.target = null;
     G.R.readRenderTargetPixels(this.snapRT, 0, 0, w, h, this.snapBuf);
     const g = cv.getContext('2d'), img = g.createImageData(w, h), B = this.snapBuf, O = img.data;
@@ -956,7 +958,7 @@ class Game {
   // the owner ship; open (0..1) swings the glass canopy up on its hinge
   drawShip(SM, open, id) {
     const G = this.gfx, gl = G.gl; G.mat(1, 0.35, 0.8);
-    if (typeof id === 'string' && SHIPS[id]) { this.drawShipV2(SM, id, { legs: 0, ramp: Math.PI / 2, thr: 0.6 }); return; }
+    if (typeof id === 'string' && SHIPS[id]) { this.drawShipV2(SM, id, { legs: 0, thr: 0.6 }); return; }
     const sm = this.rigFor('ship', shipModel); G.draw(sm, SM); G.outline(sm, SM, 0.03);
     const CM = M4.mul(SM, M4.model([-0.05, 0.9, 0], M4.rotZ(open * 1.25), 1));
     const fr = this.rigFor('canopyFrame', canopyFrame); G.draw(fr, M4.mul(CM, M4.model([1.3 - 1.3 * 1.35, 0.02, 0], I3, [1.35, 1, 0.7])));

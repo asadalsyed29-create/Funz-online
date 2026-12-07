@@ -43,7 +43,7 @@ const Flight = (() => {
   }
   // how far down and how long the ramp must be to reach the ground outside the door (hills fall away)
   function rampFit(s, space) {
-    const D = s.D, h = toW(s, [D.door.x, D.f, D.door.hz]), out = [Math.sin(s.hd), -Math.cos(s.hd)]; // local -z, out of the door
+    const D = s.D, h = toW(s, [D.door.x, D.door.f ?? D.f, D.door.hz]), out = [Math.sin(s.hd), -Math.cos(s.hd)]; // local -z, out of the door
     // first try a ramp that needs no extra length (steeper, up to about 30 degrees), then the gentlest one that reaches
     if (!space) for (const pick of [1, 0]) for (const a of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) { const lim = a === 0.8 ? 34 : 6 + a * 20;
       const dy = Math.sin(a), dh = Math.cos(a);
@@ -54,7 +54,7 @@ const Flight = (() => {
   }
   // the ramp as two triangles (it moves, so it's made fresh each frame)
   function rampTris(s) {
-    const D = shipDesign(s.id), w = D.door.w + 0.18, L2 = D.ramp + (s.ext || 0), a = s.ramp, dy = Math.sin(a), dz = -Math.cos(a), h = [D.door.x, D.f + 0.02, D.door.hz - 0.15];
+    const D = shipDesign(s.id), w = D.door.w + 0.18, L2 = D.ramp + (s.ext || 0), a = s.ramp, dy = Math.sin(a), dz = -Math.cos(a), h = [D.door.x, (D.door.f ?? D.f) + 0.02, D.door.hz - 0.15];
     const P = (x, l) => toW(s, [h[0] + x, h[1] + dy * l, h[2] + dz * l]);
     const a0 = P(-w, 0), a1 = P(w, 0), b0 = P(-w, L2), b1 = P(w, L2); return [[a0, b0, b1], [a0, b1, a1]];
   }
@@ -64,7 +64,7 @@ const Flight = (() => {
     const g = game(); if (!g || !SHIPS[id]) return;
     if (SHIPS[id].space && !inOrbit()) { beamUp(id); return; }
     if (S) { if (S.id === id && S.st !== 'away') { A.showToast('Your ' + SHIPS[id].name + ' is already here', 1500); return; } sendAway(true); }
-    const D = shipDesign(id), b = G().body, f0 = g.forward(), side0 = D.halfW(D.door.x, D.f) + D.ramp + 7;
+    const D = shipDesign(id), b = G().body, f0 = g.forward(), side0 = D.halfW(D.door.x, D.door.f ?? D.f) + D.ramp + 7;
     // the door (local x = door.x) lines up with you; the ship stands side-on in front of you,
     // on the flattest ground nearby (on a hillside one end would hang high in the air)
     const place = (da, side) => { const f = [f0[0] * Math.cos(da) - f0[1] * Math.sin(da), f0[0] * Math.sin(da) + f0[1] * Math.cos(da)], hd = Math.atan2(-f[0], f[1]), c = Math.cos(hd), n = Math.sin(hd);
@@ -99,8 +99,8 @@ const Flight = (() => {
       G().spaceFrom = { region: G().region || 'berekor', x: b.p[0], z: b.p[2] };
       if (!S) S = { id, st: 'parked', t: 0, hd: 0, p: [0, 0, 0], v: [0, 0, 0], legs: 0, ramp: Math.PI / 2, ext: 0, thr: 0, pitch: 0, roll: 0, ver: 0, cruise: 0, armed: true, D: shipDesign(id) };
       const R = placeAbove(S), D = S.D, e = D.rooms.find(r => r.entry) || D.rooms[0]; S.st = 'parked'; S.v = [0, 0, 0]; g.realm = R; solidify(S);
-      b.p = toW(S, [(e.x0 + e.x1) / 2, D.f + 1, 0]); b.v = [0, 0, 0]; b.tpCool = 1; S.inside = true; g.cam.dist = 7; g.cam.pitch = 0.25; g.cam.yaw = Math.atan2(Math.cos(S.hd), Math.sin(S.hd));
-      A.banner(SHIPS[id].name, 'Beamed aboard!', 'Walk to the bridge and roll onto the seat to fly. Walk out the door to float in space.', 5000); fade(false, 900); }, 480);
+      b.p = toW(S, D.spawn || [(e.x0 + e.x1) / 2, D.f + 1, 0]); b.v = [0, 0, 0]; b.tpCool = 1; S.inside = true; S.ride = null; g.cam.dist = 7; g.cam.pitch = 0.25; g.cam.yaw = Math.atan2(Math.cos(S.hd), Math.sin(S.hd));
+      A.banner(SHIPS[id].name, 'Beamed aboard!', D.decks ? 'You are on the Command deck. Roll onto a belt in the lift room to pick a deck, or out an airlock to float in space.' : 'Walk to the bridge and roll onto the seat to fly. Walk out the door to float in space.', 5000); fade(false, 900); }, 480);
   }
   function nearPlanet() { if (!S) return -1; let best = -1, bd = 1e9; SPACE_PLANETS.forEach((P, k) => { if (!P.at) return; const d = len(sub(S.p, P.at)) / P.r; if (d < bd) { bd = d; best = k; } }); return bd < 2.2 + S.D.L / 2000 ? best : -1; }
   function beamDown() {
@@ -126,7 +126,7 @@ const Flight = (() => {
   function standUp() {
     const g = game(), b = G().body, D = S.D; S.st = 'parked'; S.v = [0, 0, 0]; S.pitch = 0; S.roll = 0; S.thr = 0; S.armed = false; G().me.ship = false; engine(0);
     g.cam.dist = S.camWas || 6; g.cam.pitch = 0.3; solidify(S);
-    b.p = toW(S, [D.seat[0] - 1.9, D.f + 0.6, 0]); b.v = [0, 0, 0]; b.tpCool = 1; S.inside = true;
+    b.p = toW(S, [D.seat[0] - 1.9, D.seat[1] + 0.6, 0]); b.v = [0, 0, 0]; b.tpCool = 1; S.inside = true;
     A.showToast(inOrbit() ? 'Walk out the door to float in space. Roll onto the seat to fly again' : 'Walk about your ship. Roll onto the seat to fly again', 3000);
   }
 
@@ -240,28 +240,41 @@ const Flight = (() => {
     if (!S) { hudOn = false; return false; }
     S.D = S.D || shipDesign(S.id); S.t += dt; const D = S.D, b = G().body, ease = x => x * x * (3 - 2 * x);
     if (S.st === 'arrive') { const k = ease(Math.min(1, S.t / 4.2)); S.p = S.from.map((v, i) => v + (S.to[i] - v) * k); S.legs = ss(0.55, 0.9, k); S.thr = 0.8 - 0.6 * k; S.pitch = -0.15 * (1 - k); if (S.t >= 4.2) { S.st = 'parked'; S.thr = 0; solidify(S); snd('shipLand'); } }
-    if (S.st !== 'parked') { S.ramp += Math.min(dt * 1.6, Math.PI / 2 - S.ramp); if (S.ramp > Math.PI / 2 - 0.3) S.ext = Math.max(0, S.ext - dt * 6); }
+    if (S.st !== 'parked') { S.ramp += Math.min(dt * 1.6, (D.rampShut ?? Math.PI / 2) - S.ramp); if (S.ramp > Math.PI / 2 - 0.3) S.ext = Math.max(0, S.ext - dt * 6); }
     if (S.st === 'arrive') {} else if (S.st === 'fly') { fly(dt, ix, iy, up, down); hudOn = true; return true; }
     else if (S.st === 'landing') { const gy = groundUnder(S) + D.rest; S.v = [0, Math.max(-40, -(S.p[1] - gy) * 1.5 - 3), 0]; S.p[1] = Math.max(gy, S.p[1] + S.v[1] * dt); S.legs += (1 - S.legs) * Math.min(1, dt * 2); S.thr = 0.3; S.pitch *= 0.9; S.roll *= 0.9; b.p = [...S.p]; b.v = [0, 0, 0];
       if (S.p[1] - gy < 0.05) { S.p[1] = gy; standUp(); snd('shipLand'); } hudOn = true; return true; }
-    else if (S.st === 'away') { S.ramp += (Math.PI / 2 - S.ramp) * Math.min(1, dt * 4); S.legs = Math.max(0, S.legs - dt); S.thr = 0.9; const k = 1 + D.L / 60; S.p[1] += dt * 30 * k * Math.min(1, S.t); S.p[0] += Math.cos(S.hd) * dt * 60 * k * S.t; S.p[2] += Math.sin(S.hd) * dt * 60 * k * S.t; if (S.t > 5) S = null; hudOn = false; return false; }
+    else if (S.st === 'away') { S.ramp += ((D.rampShut ?? Math.PI / 2) - S.ramp) * Math.min(1, dt * 4); S.legs = Math.max(0, S.legs - dt); S.thr = 0.9; const k = 1 + D.L / 60; S.p[1] += dt * 30 * k * Math.min(1, S.t); S.p[0] += Math.cos(S.hd) * dt * 60 * k * S.t; S.p[2] += Math.sin(S.hd) * dt * 60 * k * S.t; if (S.t > 5) S = null; hudOn = false; return false; }
     hudOn = false;
     if (S.st === 'parked') {
-      if (!b.p.every(isFinite) || !b.v.every(isFinite)) { b.p = S.goodP ? [...S.goodP] : toW(S, [D.door.x, D.f + 1, D.door.hz - D.ramp - 3]); b.v = [0, 0, 0]; } else S.goodP = [...b.p]; // never lose the ball
+      if (!b.p.every(isFinite) || !b.v.every(isFinite)) { b.p = S.goodP ? [...S.goodP] : toW(S, [D.door.x, (D.door.f ?? D.f) + 1, D.door.hz - D.ramp - 3]); b.v = [0, 0, 0]; } else S.goodP = [...b.p]; // never lose the ball
       const q = toL(S, b.p), inside = shipInside(D, q); S.inside = inside; S.thr += (0 - S.thr) * Math.min(1, dt * 2);
       // the ramp opens when you come close (on the ground it reaches down to the ground; in the air it lies flat)
-      const door = toW(S, [D.door.x, D.f, D.door.hz]), dd = len(sub(b.p, door)), R = g.realm;
+      const door = toW(S, [D.door.x, D.door.f ?? D.f, D.door.hz]), dd = len(sub(b.p, door)), R = g.realm;
       const rk = S.p.map(Math.round).join(',') + ':' + S.hd.toFixed(2); if (S.rampKey !== rk) { S.rampKey = rk; rampFit(S, R && R.kind === 'orbit'); }
-      const near = dd < Math.max(14, D.ramp + S.extFit + 9), want = near ? S.rampOpen : Math.PI / 2; if (near !== !!S.rampWas) { S.rampWas = near; snd(near ? 'rampOpen' : 'rampClose'); } S.ramp += Math.max(-dt * 1.4, Math.min(dt * 1.4, want - S.ramp));
+      const near = dd < Math.max(14, D.ramp + S.extFit + 9), want = near ? S.rampOpen : (D.rampShut ?? Math.PI / 2); if (near !== !!S.rampWas) { S.rampWas = near; snd(near ? 'rampOpen' : 'rampClose'); } S.ramp += Math.max(-dt * 1.4, Math.min(dt * 1.4, want - S.ramp));
       { const te = S.ramp < 1.25 ? S.extFit : 0; S.ext += Math.max(-dt * 6, Math.min(dt * 6, te - S.ext)); } // the extra length slides out once the ramp is down
+      // motherships: roll onto a lift belt and it carries you into the glass shaft and up or down to that deck
+      if (D.lifts && (S.ride || inside)) { if (ride(dt, q, b)) return true; }
       // roll onto the seat to fly (after you have stepped off it once)
       const sd = Math.hypot(q[0] - D.seat[0], q[2] - D.seat[2]);
       if (sd > 1.5) S.armed = true;
-      if (S.armed && inside && sd < 1.15 && q[1] < D.f + 2.2) { sit(); return true; }
+      if (S.armed && inside && sd < 1.15 && q[1] < D.seat[1] + 2.2 && q[1] > D.seat[1] - 0.5) { sit(); return true; }
       // floating away in space: a line pulls you back to your ship
       if (R && R.kind === 'orbit' && !inside) { const to = sub(S.p, b.p), tl = len(to); if (tl > 600) { const k = (tl - 600) * 0.02; b.v = b.v.map((v, i) => v + to[i] / tl * k); if (!S.tetherT || performance.now() - S.tetherT > 4000) { S.tetherT = performance.now(); A.showToast('Your safety line pulls you back to your ship', 2000); snd('tether'); } } }
     }
     return false;
+  }
+  function ride(dt, q, b) {
+    const D = S.D, Lf = D.lifts;
+    if (!S.ride) { const k = stationDeck(D, q[1]), f = D.decks[k].f; if (q[1] > f + 1.4 || q[2] > Lf.z0 || q[2] < Lf.z1) return false;
+      const j = Lf.lanes.findIndex(x => Math.abs(q[0] - x) < 0.85); if (j < 0 || j === k) return false;
+      S.ride = { j, k, ph: 0, y: q[1] - f, p: [...q] }; snd('beamUp'); A.showToast('Going to deck ' + (j + 1) + ', ' + D.decks[j].name, 1800); }
+    const R = S.ride, x = Lf.lanes[R.j], p = R.p, to = D.decks[R.j].f + R.y, mv = (v, t, sp) => v + Math.max(-sp * dt, Math.min(sp * dt, t - v));
+    if (R.ph === 0) { p[0] = mv(p[0], x, 2); p[2] = mv(p[2], Lf.zs, 3.2); if (Math.abs(p[2] - Lf.zs) < 0.01 && Math.abs(p[0] - x) < 0.01) R.ph = 1; } // along the belt into the shaft
+    else if (R.ph === 1) { R.v = Math.min(9, (R.v || 0) + dt * 6); p[1] = mv(p[1], to, Math.max(1.2, Math.min(R.v, Math.abs(to - p[1]) * 1.6 + 1.2))); if (Math.abs(p[1] - to) < 0.01) { R.ph = 2; snd('rampOpen'); } } // up or down the shaft
+    else { p[2] = mv(p[2], Lf.z0 + 1.2, 3.2); if (Math.abs(p[2] - (Lf.z0 + 1.2)) < 0.01) { S.ride = null; b.p = toW(S, p); b.v = toW(S, [0, 0, 1.5]).map((v, i) => v - S.p[i]); b.tpCool = 0.3; return true; } } // and out the other end
+    b.p = toW(S, p); b.v = [0, 0, 0]; return true;
   }
   // extra settings for rolling about: no gravity out in space, normal gravity inside your ship
   function opts() { const g = game(); if (!g) return {}; const R = g.realm, inside = !!(S && S.st === 'parked' && S.inside); return { inShip: inside, eva: !!(R && R.kind === 'orbit' && !inside) }; }
@@ -271,14 +284,15 @@ const Flight = (() => {
     mine: () => !!(S && (S.st === 'fly' || S.st === 'landing')),
     aboard: () => S && ((S.st === 'parked' && S.inside) || S.st === 'fly' || S.st === 'landing') ? SHIPS[S.id].name : null,
     model() { return M4.model(S.p, M4.mul3(M4.rotY(-S.hd), M4.mul3(M4.rotZ(S.pitch || 0), M4.rotX(S.roll || 0))), 1); },
-    lights(addL) { if (!S) return; const b = G().body; if (len(sub(b.p, S.p)) > S.D.L + 60) return; for (const l of S.D.lights) addL(toW(S, l.p), l.r, l.c); },
+    lights(addL) { if (!S) return; const b = G().body; if (len(sub(b.p, S.p)) > S.D.L + 60) return; const ly = toL(S, b.p)[1]; for (const l of S.D.lights) if (!S.D.decks || Math.abs(l.p[1] - ly) < 7) addL(toW(S, l.p), l.r, l.c); }, // on a mothership, only the lights of your deck
     draw(Gx, t, c) { if (Flight.ghost) Flight.ghost(Gx, S); if (!S || !S.D) return; const b = G().body, near = len(sub(b.p, S.p)) < S.D.L + 40;
       game().drawShipV2(hook.model(), S.id, { legs: S.legs, ramp: S.ramp, ext: S.ext, thr: S.thr, inside: S.st === 'parked' && S.inside, open: near && S.st === 'parked' && S.ramp < 1.3, ver: S.ver });
     },
     tris(p, r, out) { if (!S || !S.grid || S.st !== 'parked') return; S.grid.near(p[0], p[2], r + 0.5, out); if (S.ramp < Math.PI / 2 - 0.05 && len(sub(p, S.p)) < S.D.L + 30) for (const t of rampTris(S)) { const ux = t[1][0] - t[0][0], uy = t[1][1] - t[0][1], uz = t[1][2] - t[0][2], vx = t[2][0] - t[0][0], vy = t[2][1] - t[0][1], vz = t[2][2] - t[0][2], n = nz([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]); t.n = n; t.ylo = Math.min(t[0][1], t[1][1], t[2][1]); t.yhi = Math.max(t[0][1], t[1][1], t[2][1]); out.push(t); } },
     cam(target, dir, d) { // inside your ship the camera stays in the room
       if (!S || S.st !== 'parked' || !S.inside) return d;
-      for (let s = 0.3; s < d; s += 0.25) { const q = toL(S, [target[0] + dir[0] * s, target[1] + dir[1] * s, target[2] + dir[2] * s]); if (!shipInside(S.D, q) || q[1] > S.D.f + S.D.h - 0.25 || q[1] < S.D.f + 0.25 || Math.abs(q[2]) > S.D.W(q[0]) - 0.25) return Math.max(0.5, s - 0.3); }
+      const D = S.D, tq = toL(S, target), fl = D.decks ? D.decks[stationDeck(D, tq[1] - 0.6)].f : D.f, top = D.decks ? Math.max(fl + ST_HD, tq[1] + 1.2) : D.f + D.h, cell = D.decks && stationCell(D, tq);
+      for (let s = 0.3; s < d; s += 0.25) { const q = toL(S, [target[0] + dir[0] * s, target[1] + dir[1] * s, target[2] + dir[2] * s]); if (cell && (q[0] < cell[0] + 0.3 || q[0] > cell[2] - 0.3 || q[2] < cell[1] + 0.3 || q[2] > cell[3] - 0.3)) return Math.max(0.5, s - 0.3); if (!shipInside(S.D, q) || q[1] > top - 0.25 || q[1] < fl + 0.25 || Math.abs(q[2]) > S.D.W(q[0]) - 0.25) return Math.max(0.5, s - 0.3); }
       return d;
     },
     overlay(g2, project) { // speed, height and the planets around you
