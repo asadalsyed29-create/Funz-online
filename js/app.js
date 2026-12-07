@@ -376,14 +376,14 @@
     const endPlace = () => { placing = null; Flight.ghost = null; dBar.classList.add('hidden'); };
     const decoMesh = k => G.game.rigFor('decor:' + k, gl => { const m = new MeshBuilder(); m.lowpoly = false; DECOR[k].f(m, h => hex(h)); return m.build(gl); });
     const decoSpot = () => { const S = Flight.ship, D = S.D, q = Flight.toL(G.body.p), f = G.game.forward(), c = Math.cos(S.hd), n = Math.sin(S.hd), lx = f[0] * c + f[1] * n, lz = -f[0] * n + f[1] * c;
-      const x = Math.max(D.xa + 0.7, Math.min(D.xb - 0.7, q[0] + lx * 2)), w = D.W(x) - 0.5, z = Math.max(-w, Math.min(w, q[2] + lz * 2)); return [+x.toFixed(2), +z.toFixed(2)]; };
+      const x = Math.max(D.xa + 0.7, Math.min(D.xb - 0.7, q[0] + lx * 2)), w = D.W(x) - 0.5, z = Math.max(-w, Math.min(w, q[2] + lz * 2)); return [+x.toFixed(2), +z.toFixed(2), +shipFloorAt(D, q[1]).toFixed(2)]; };
     const startPlace = (k, r = 0, was = null) => { placing = { kind: 'deco', k, r, was }; dBar.firstChild.textContent = DECOR[k].name; dBar.classList.remove('hidden'); dBox.classList.add('hidden');
-      Flight.ghost = (Gx, S) => { if (!S || !placing || placing.kind !== 'deco') return; const [x, z] = decoSpot(), M = M4.mul(Flight.hook.model(), M4.model([x, S.D.f + 0.01, z], M4.rotY(placing.r)));
+      Flight.ghost = (Gx, S) => { if (!S || !placing || placing.kind !== 'deco') return; const [x, z, fy] = decoSpot(), M = M4.mul(Flight.hook.model(), M4.model([x, fy + 0.01, z], M4.rotY(placing.r)));
         Gx.flat(0); Gx.tex(0); Gx.mat(1, 0.3, 0.3); Gx.blend(true); Gx.depthWrite(false); Gx.draw(decoMesh(placing.k), M, 0.55, [0.7, 1, 0.85], 0.25); Gx.depthWrite(true); Gx.blend(false); }; };
     dBar.children[1].onclick = () => { if (placing) placing.r = (placing.r + Math.PI / 4) % (Math.PI * 2); };
     dBar.children[3].onclick = () => { if (placing && placing.was) { placing.was(); } endPlace(); };
     dBar.children[2].onclick = () => { if (!placing) return; const p = placing;
-      if (p.kind === 'deco') { const S = Flight.ship; if (!S || !Flight.inside) { endPlace(); return; } const [x, z] = decoSpot(), l = cabinDecor(S.id); l.push([p.k, x, z, +p.r.toFixed(3)]); saveCabinDecor(S.id, l); Flight.redo(); Sound.play('pickup'); }
+      if (p.kind === 'deco') { const S = Flight.ship; if (!S || !Flight.inside) { endPlace(); return; } const [x, z, fy] = decoSpot(), l = cabinDecor(S.id); l.push(S.D.decks ? [p.k, x, z, +p.r.toFixed(3), fy] : [p.k, x, z, +p.r.toFixed(3)]); saveCabinDecor(S.id, l); Flight.redo(); Sound.play('pickup'); }
       else p.put(); endPlace(); };
     $('decoBtn').onclick = () => { if (show(dBox)) renderDeco(); };
     const renderDeco = () => {
