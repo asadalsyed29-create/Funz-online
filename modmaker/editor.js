@@ -59,11 +59,18 @@
   let game = null;
   function startGame() {
     try { game = new Game($('game'), $('ov'), SEED, new Builds()); }
-    catch (e) { console.error(e); $('loading').innerHTML = '<span>Your device can\'t show 3D graphics (WebGL). Try another browser.</span>'; return false; }
+    catch (e) { console.error(e); viewFailed(/^(webgl|webgl2|no three)$/.test(e && e.message) || /WebGL|context/i.test(String(e)) ? 'The 3D view couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The 3D view couldn\'t start because of a problem in the editor. Press Try again.'); return false; }
+    // the phone can take the 3D view away (low memory): keep the mod and start it again when it comes back
+    game.canvas.addEventListener('webglcontextlost', ev => { ev.preventDefault(); try { saveNow(); } catch (e) {} viewFailed('The 3D view stopped because the phone ran low on memory. It will come back by itself, or press Try again.'); });
+    game.canvas.addEventListener('webglcontextrestored', () => location.reload());
     game.editor = true; game.radius = Device.type === 'phone' ? 3 : Device.type === 'tablet' ? 4 : 5; game.near = Device.type === 'phone' ? 1.2 : 2;
     if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1200; game.maxLights = 6; } else game.maxDpr = 1.25;
     game.resize(); game.mods = S.world; if (S.world) S.world.T = game.T;
     return true;
+  }
+  function viewFailed(text) {
+    const L = $('loading'); L.classList.remove('hidden'); L.innerHTML = ''; const t = el('span'); t.textContent = text;
+    const b = el('button', 'pri'); b.textContent = 'Try again'; b.onclick = () => { try { saveNow(); } catch (e) {} location.reload(); }; L.append(t, b);
   }
   const ground = (x, z) => Math.max(game.T.ground(x, z), SEA);
   function camEye() { const c = S.cam, cp = Math.cos(c.pitch); return [c.t[0] + Math.sin(c.yaw) * cp * c.dist, c.t[1] + Math.sin(c.pitch) * c.dist, c.t[2] + Math.cos(c.yaw) * cp * c.dist]; }
